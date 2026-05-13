@@ -1,0 +1,88 @@
+---
+import { codeToHtml } from "shiki";
+import { annotationsDataSchema } from "../core/schemas.js";
+
+const { code } = Astro.props;
+const data = annotationsDataSchema.parse(Astro.props.data);
+const annotations = data.annotations.order.map((id) => data.annotations.byId[id]);
+const html = await codeToHtml(code as string, {
+  lang: "ts",
+  theme: "github-dark"
+});
+---
+
+<div class="annotated-code">
+  <div class="code-pane" set:html={html} />
+  <ol class="annotation-list">
+    {
+      annotations.map((annotation) => (
+        <li>
+          <span>Line {annotation.line}</span>
+          <strong>{annotation.title}</strong>
+          <p>{annotation.note}</p>
+        </li>
+      ))
+    }
+  </ol>
+</div>
+
+<style>
+  .annotated-code {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(260px, 0.6fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .code-pane {
+    overflow: auto;
+    border-radius: 8px;
+    background: var(--code-bg);
+  }
+
+  .code-pane :global(pre) {
+    margin: 0;
+    padding: 18px;
+    min-width: 580px;
+  }
+
+  .annotation-list {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .annotation-list li {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    padding: 14px;
+  }
+
+  .annotation-list span {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--blue);
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+
+  .annotation-list strong {
+    display: block;
+    margin-bottom: 6px;
+  }
+
+  .annotation-list p {
+    margin: 0;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  @media (max-width: 860px) {
+    .annotated-code {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

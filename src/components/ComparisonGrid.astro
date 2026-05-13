@@ -1,0 +1,28 @@
+---
+import { comparisonGridDataSchema } from "../core/schemas.js";
+
+const data = comparisonGridDataSchema.parse(Astro.props.data);
+const columns = data.columns.order.map((id) => data.columns.byId[id]);
+const rows = data.rows.order.map((id) => data.rows.byId[id]);
+---
+
+<div class="artifact-table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Option</th>
+        {columns.map((column) => <th>{column.label}</th>)}
+      </tr>
+    </thead>
+    <tbody>
+      {
+        rows.map((row) => (
+          <tr>
+            <th>{row.label}</th>
+            {columns.map((column) => <td>{String(row.cells[column.id] ?? "")}</td>)}
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+</div>

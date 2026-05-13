@@ -1,0 +1,55 @@
+{
+  "name": "diagramaestro",
+  "version": "0.1.0",
+  "description": "Local artifact renderer for agent-editable MDX, YAML, JSON, and reusable components.",
+  "type": "module",
+  "bin": {
+    "dia": "./dist/cli/index.js",
+    "diagramaestro": "./dist/cli/index.js"
+  },
+  "files": [
+    "astro.config.mjs",
+    "src",
+    "skills",
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.build.json --noEmit && astro check",
+    "test": "vitest run",
+    "dev:cli": "tsx src/cli/index.ts",
+    "dev:renderer": "astro dev"
+  },
+  "dependencies": {
+    "@mdx-js/mdx": "^3.1.1",
+    "astro": "^6.0.0",
+    "commander": "^14.0.0",
+    "diff": "^8.0.0",
+    "elkjs": "^0.11.1",
+    "fast-json-patch": "^3.1.1",
+    "inversify": "^6.1.3",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "reflect-metadata": "^0.2.2",
+    "shiki": "^3.0.0",
+    "sprotty": "^1.4.0",
+    "sprotty-elk": "^1.4.0",
+    "sprotty-protocol": "^1.4.0",
+    "yaml": "^2.7.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.0.0"
+  },
+  "engines": {
+    "node": ">=20.11.0"
+  },
+  "packageManager": "pnpm@9.15.0"
+}

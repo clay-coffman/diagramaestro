@@ -1,0 +1,43 @@
+---
+import { calloutDataSchema } from "../core/schemas.js";
+
+const data = calloutDataSchema.parse(Astro.props.data);
+---
+
+<aside class={`callout callout--${data.tone}`}>
+  <strong>{data.title}</strong>
+  <p>{data.body}</p>
+</aside>
+
+<style>
+  .callout {
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--blue);
+    border-radius: 8px;
+    background: var(--surface);
+    padding: 18px 18px 16px;
+  }
+
+  .callout strong {
+    display: block;
+    margin-bottom: 8px;
+  }
+
+  .callout p {
+    margin: 0;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  .callout--success {
+    border-left-color: var(--green);
+  }
+
+  .callout--warning {
+    border-left-color: var(--amber);
+  }
+
+  .callout--danger {
+    border-left-color: var(--red);
+  }
+</style>

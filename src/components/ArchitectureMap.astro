@@ -1,0 +1,567 @@
+---
+import { buildArchitectureMapBundle } from "../core/architecture-map.js";
+import { architectureMapDataSchema } from "../core/schemas.js";
+
+interface Props {
+  data: unknown;
+  renderer?: "sprotty" | "static_svg";
+}
+
+const { renderer = "sprotty" } = Astro.props;
+const data = architectureMapDataSchema.parse(Astro.props.data);
+const bundle = await buildArchitectureMapBundle(data);
+const effectiveRenderer = renderer;
+const mapId = `architecture-map-${crypto.randomUUID()}`;
+const json = JSON.stringify(bundle).replace(/</g, "\\u003c");
+const firstViewId = bundle.source.views.order[0] ?? "default";
+const firstView = bundle.source.views.byId[firstViewId];
+const nodes = bundle.source.nodes.order.map((id) => bundle.source.nodes.byId[id]);
+---
+
+<div class="architecture-map" data-renderer={effectiveRenderer} data-map-id={mapId}>
+  <div class="architecture-map__toolbar">
+    <div>
+      <p>Architecture map</p>
+      <h3>{bundle.source.title}</h3>
+      {bundle.source.question && <span>{bundle.source.question}</span>}
+    </div>
+    {
+      effectiveRenderer === "sprotty" && (
+        <div class="architecture-map__views" aria-label="Map views">
+          {bundle.source.views.order.map((viewId) => {
+            const view = bundle.source.views.byId[viewId];
+            return (
+              <button type="button" data-dia-view={view.id} aria-pressed={view.id === firstViewId ? "true" : "false"}>
+                {view.label}
+              </button>
+            );
+          })}
+        </div>
+      )
+    }
+  </div>
+
+  <div class="architecture-map__body">
+    {
+      effectiveRenderer === "sprotty" ? (
+        <>
+          <div id={mapId} class="architecture-map__canvas" style={`min-height: ${Math.min(720, Math.max(420, bundle.canvas.height + 24))}px`} />
+          <div id={`${mapId}-hidden`} class="architecture-map__hidden" />
+          <div id={`${mapId}-popup`} class="architecture-map__popup" />
+        </>
+      ) : (
+        <div class="architecture-map__static">
+          {nodes.map((node) => (
+            <article>
+              <span>{node.kind}</span>
+              <h4>{node.label}</h4>
+              {node.detail && <p>{node.detail}</p>}
+            </article>
+          ))}
+        </div>
+      )
+    }
+    <aside class="architecture-map__inspector" data-dia-inspector>
+      <p>Selected element</p>
+      <h4>{firstView?.label ?? "Default view"}</h4>
+      <span>{firstView?.description ?? "Click a node or edge to inspect architecture details."}</span>
+    </aside>
+  </div>
+
+  <script type="application/json" data-dia-architecture-map is:inline set:html={json}></script>
+</div>
+
+{effectiveRenderer === "sprotty" && <script>import "../client/architecture-map-client.ts";</script>}
+
+<style>
+  .architecture-map {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    overflow: hidden;
+  }
+
+  .architecture-map__toolbar {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+    background: #fbfcfd;
+    padding: 14px 16px;
+  }
+
+  .architecture-map__toolbar p,
+  .architecture-map__inspector p,
+  .architecture-map__static span {
+    margin: 0;
+    color: var(--blue);
+    font-size: 0.74rem;
+    font-weight: 800;
+    letter-spacing: 0;
+    text-transform: uppercase;
+  }
+
+  .architecture-map__toolbar h3 {
+    margin: 3px 0;
+    font-size: 1.12rem;
+    line-height: 1.25;
+  }
+
+  .architecture-map__toolbar span {
+    display: block;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+
+  .architecture-map__views {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+    max-width: 440px;
+  }
+
+  .architecture-map__views button {
+    min-height: 32px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--ink);
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.84rem;
+    padding: 5px 10px;
+  }
+
+  .architecture-map__views button[aria-pressed="true"] {
+    border-color: var(--blue);
+    background: color-mix(in srgb, var(--blue) 10%, #fff);
+    color: var(--blue);
+    font-weight: 700;
+  }
+
+  .architecture-map__body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 280px;
+    min-height: 460px;
+  }
+
+  .architecture-map__canvas {
+    min-width: 0;
+    overflow: hidden;
+    background:
+      linear-gradient(#edf2f5 1px, transparent 1px),
+      linear-gradient(90deg, #edf2f5 1px, transparent 1px),
+      #f8fafb;
+    background-size: 28px 28px;
+  }
+
+  .architecture-map__hidden,
+  .architecture-map__popup {
+    display: none;
+  }
+
+  .architecture-map__canvas .sprotty {
+    width: 100%;
+    height: 100%;
+  }
+
+  .architecture-map__canvas svg {
+    width: 100%;
+    height: 100%;
+    min-height: inherit;
+  }
+
+  .architecture-map__canvas :global(.dia-lane rect) {
+    fill: rgba(255, 255, 255, 0.78);
+    stroke: #d7e1e8;
+    stroke-width: 1;
+  }
+
+  .architecture-map__canvas :global(.dia-lane-tone-input rect) {
+    fill: #eef7ff;
+  }
+
+  .architecture-map__canvas :global(.dia-lane-tone-compute rect) {
+    fill: #f4f7fb;
+  }
+
+  .architecture-map__canvas :global(.dia-lane-tone-risk rect) {
+    fill: #fff5ef;
+  }
+
+  .architecture-map__canvas :global(.dia-lane-tone-storage rect) {
+    fill: #f1f8f5;
+  }
+
+  .architecture-map__canvas :global(.dia-lane-tone-human rect) {
+    fill: #f8f4ff;
+  }
+
+  .architecture-map__canvas :global(.dia-lane-title) {
+    fill: #24313a;
+    font-size: 14px;
+    font-weight: 800;
+  }
+
+  .architecture-map__canvas :global(.dia-lane-detail) {
+    fill: #697780;
+    font-size: 12px;
+  }
+
+  .architecture-map__canvas :global(.dia-group rect) {
+    fill: rgba(255, 255, 255, 0.18);
+    stroke: #95a5b2;
+    stroke-dasharray: 6 5;
+    stroke-width: 1.4;
+  }
+
+  .architecture-map__canvas :global(.dia-group-title) {
+    fill: #35444f;
+    font-size: 12px;
+    font-weight: 800;
+  }
+
+  .architecture-map__canvas :global(.dia-node rect) {
+    fill: #ffffff;
+    stroke: #aab8c2;
+    stroke-width: 1.2;
+    filter: drop-shadow(0 4px 10px rgba(24, 32, 38, 0.08));
+  }
+
+  .architecture-map__canvas :global(.dia-node:hover rect),
+  .architecture-map__canvas :global(.dia-edge:hover path) {
+    stroke: var(--blue);
+    stroke-width: 2;
+  }
+
+  .architecture-map__canvas :global(.dia-node-kind) {
+    fill: var(--blue);
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+
+  .architecture-map__canvas :global(.dia-node-title) {
+    fill: #172128;
+    font-size: 14px;
+    font-weight: 800;
+  }
+
+  .architecture-map__canvas :global(.dia-node-detail),
+  .architecture-map__canvas :global(.dia-node-risk) {
+    fill: #5d6a74;
+    font-size: 11px;
+  }
+
+  .architecture-map__canvas :global(.dia-node-status-danger rect),
+  .architecture-map__canvas :global(.dia-node-risk-high rect) {
+    stroke: var(--red);
+  }
+
+  .architecture-map__canvas :global(.dia-node-status-warning rect),
+  .architecture-map__canvas :global(.dia-node-risk-medium rect) {
+    stroke: var(--amber);
+  }
+
+  .architecture-map__canvas :global(.dia-node-status-success rect),
+  .architecture-map__canvas :global(.dia-node-risk-low rect) {
+    stroke: var(--green);
+  }
+
+  .architecture-map__canvas :global(.dia-edge path) {
+    fill: none;
+    stroke: #60717f;
+    stroke-width: 1.6;
+  }
+
+  .architecture-map__canvas :global(.dia-edge-arrow) {
+    fill: currentColor;
+    stroke: none;
+  }
+
+  .architecture-map__canvas :global(.dia-edge-outcome-hard_fail path),
+  .architecture-map__canvas :global(.dia-edge-kind-failure path) {
+    stroke: var(--red);
+    stroke-dasharray: 7 5;
+  }
+
+  .architecture-map__canvas :global(.dia-edge-outcome-soft_fail path) {
+    stroke: var(--amber);
+    stroke-dasharray: 6 4;
+  }
+
+  .architecture-map__canvas :global(.dia-edge-kind-write path) {
+    stroke: var(--green);
+    stroke-width: 2.2;
+  }
+
+  .architecture-map__canvas :global(.dia-edge-label) {
+    fill: #33424c;
+    paint-order: stroke;
+    stroke: #fff;
+    stroke-width: 4px;
+    stroke-linejoin: round;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .architecture-map__canvas :global(.dia-muted) {
+    opacity: 0.18;
+  }
+
+  .architecture-map__canvas :global(.dia-emphasized rect),
+  .architecture-map__canvas :global(.dia-emphasized path) {
+    stroke-width: 3;
+  }
+
+  .architecture-map__inspector {
+    border-left: 1px solid var(--line);
+    background: #fff;
+    padding: 16px;
+  }
+
+  .architecture-map__inspector h4 {
+    margin: 6px 0 8px;
+    font-size: 1rem;
+    line-height: 1.25;
+  }
+
+  .architecture-map__inspector span,
+  .architecture-map__inspector li {
+    color: var(--muted);
+    line-height: 1.45;
+  }
+
+  .architecture-map__inspector ul {
+    margin: 10px 0 0;
+    padding-left: 18px;
+  }
+
+  .architecture-map__static {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .architecture-map__static article {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    padding: 14px;
+  }
+
+  .architecture-map__static h4 {
+    margin: 6px 0;
+  }
+
+  .architecture-map__static p {
+    margin: 0;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  @media (max-width: 880px) {
+    .architecture-map__toolbar,
+    .architecture-map__body {
+      display: grid;
+      grid-template-columns: 1fr;
+    }
+
+    .architecture-map__views {
+      justify-content: flex-start;
+      max-width: none;
+    }
+
+    .architecture-map__inspector {
+      border-left: 0;
+      border-top: 1px solid var(--line);
+    }
+  }
+</style>
+
+<style is:global>
+  .architecture-map__canvas.dia-ready,
+  .architecture-map__canvas.sprotty {
+    width: 100%;
+    height: 100%;
+    min-height: 620px;
+    overflow: hidden;
+    background:
+      linear-gradient(#edf2f5 1px, transparent 1px),
+      linear-gradient(90deg, #edf2f5 1px, transparent 1px),
+      #f8fafb;
+    background-size: 28px 28px;
+  }
+
+  .architecture-map__canvas > svg {
+    width: 100%;
+    height: 100%;
+    min-height: inherit;
+  }
+
+  @media (max-width: 880px) {
+    .architecture-map__canvas.dia-ready,
+    .architecture-map__canvas.sprotty {
+      min-height: 540px;
+    }
+  }
+
+  .architecture-map__canvas .dia-lane rect {
+    fill: rgba(255, 255, 255, 0.78);
+    stroke: #d7e1e8;
+    stroke-width: 1;
+  }
+
+  .architecture-map__canvas .dia-lane-tone-input rect {
+    fill: #eef7ff;
+  }
+
+  .architecture-map__canvas .dia-lane-tone-compute rect {
+    fill: #f4f7fb;
+  }
+
+  .architecture-map__canvas .dia-lane-tone-risk rect {
+    fill: #fff5ef;
+  }
+
+  .architecture-map__canvas .dia-lane-tone-storage rect {
+    fill: #f1f8f5;
+  }
+
+  .architecture-map__canvas .dia-lane-tone-human rect {
+    fill: #f8f4ff;
+  }
+
+  .architecture-map__canvas .dia-lane-title {
+    fill: #24313a;
+    font-size: 14px;
+    font-weight: 800;
+  }
+
+  .architecture-map__canvas .dia-lane-detail {
+    fill: #697780;
+    font-size: 12px;
+  }
+
+  .architecture-map__canvas .dia-group rect {
+    fill: rgba(255, 255, 255, 0.18);
+    stroke: #95a5b2;
+    stroke-dasharray: 6 5;
+    stroke-width: 1.4;
+  }
+
+  .architecture-map__canvas .dia-group-title {
+    fill: #35444f;
+    font-size: 12px;
+    font-weight: 800;
+  }
+
+  .architecture-map__canvas .dia-node rect {
+    fill: #ffffff;
+    stroke: #aab8c2;
+    stroke-width: 1.2;
+    filter: drop-shadow(0 4px 10px rgba(24, 32, 38, 0.08));
+  }
+
+  .architecture-map__canvas .dia-node:hover rect,
+  .architecture-map__canvas .dia-edge:hover path {
+    stroke: var(--blue);
+    stroke-width: 2;
+  }
+
+  .architecture-map__canvas .dia-node-kind {
+    fill: var(--blue);
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+
+  .architecture-map__canvas .dia-node-title {
+    fill: #172128;
+    font-size: 14px;
+    font-weight: 800;
+  }
+
+  .architecture-map__canvas .dia-node-detail,
+  .architecture-map__canvas .dia-node-risk {
+    fill: #5d6a74;
+    font-size: 11px;
+  }
+
+  .architecture-map__canvas .dia-node-status-danger rect,
+  .architecture-map__canvas .dia-node-risk-high rect {
+    stroke: var(--red);
+  }
+
+  .architecture-map__canvas .dia-node-status-warning rect,
+  .architecture-map__canvas .dia-node-risk-medium rect {
+    stroke: var(--amber);
+  }
+
+  .architecture-map__canvas .dia-node-status-success rect,
+  .architecture-map__canvas .dia-node-risk-low rect {
+    stroke: var(--green);
+  }
+
+  .architecture-map__canvas .dia-edge path {
+    fill: none;
+    stroke: #60717f;
+    stroke-width: 1.6;
+  }
+
+  .architecture-map__canvas .dia-edge-arrow {
+    fill: #60717f;
+    stroke: none;
+  }
+
+  .architecture-map__canvas .dia-edge-outcome-hard_fail path,
+  .architecture-map__canvas .dia-edge-kind-failure path {
+    stroke: var(--red);
+    stroke-dasharray: 7 5;
+  }
+
+  .architecture-map__canvas .dia-edge-outcome-hard_fail .dia-edge-arrow,
+  .architecture-map__canvas .dia-edge-kind-failure .dia-edge-arrow {
+    fill: var(--red);
+  }
+
+  .architecture-map__canvas .dia-edge-outcome-soft_fail path {
+    stroke: var(--amber);
+    stroke-dasharray: 6 4;
+  }
+
+  .architecture-map__canvas .dia-edge-outcome-soft_fail .dia-edge-arrow {
+    fill: var(--amber);
+  }
+
+  .architecture-map__canvas .dia-edge-kind-write path {
+    stroke: var(--green);
+    stroke-width: 2.2;
+  }
+
+  .architecture-map__canvas .dia-edge-kind-write .dia-edge-arrow {
+    fill: var(--green);
+  }
+
+  .architecture-map__canvas .dia-edge-label {
+    fill: #33424c;
+    paint-order: stroke;
+    stroke: #fff;
+    stroke-width: 4px;
+    stroke-linejoin: round;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .architecture-map__canvas .dia-muted {
+    opacity: 0.18;
+  }
+
+  .architecture-map__canvas .dia-emphasized rect,
+  .architecture-map__canvas .dia-emphasized path {
+    stroke-width: 3;
+  }
+</style>

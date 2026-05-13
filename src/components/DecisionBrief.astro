@@ -1,0 +1,190 @@
+---
+import { decisionBriefDataSchema } from "../core/schemas.js";
+
+const data = decisionBriefDataSchema.parse(Astro.props.data);
+const options = data.options ? data.options.order.map((id) => data.options!.byId[id]) : [];
+const openQuestions = data.openQuestions
+  ? data.openQuestions.order.map((id) => data.openQuestions!.byId[id])
+  : [];
+---
+
+<section class={`decision-brief decision-brief--${data.confidence}`}>
+  <div class="decision-brief__primary">
+    <p class="decision-brief__eyebrow">Decision question</p>
+    <h3>{data.question}</h3>
+    <p class="decision-brief__recommendation">{data.recommendation}</p>
+    {data.rationale && <p class="decision-brief__rationale">{data.rationale}</p>}
+  </div>
+  <aside class="decision-brief__meta" aria-label="Decision metadata">
+    <span>Confidence</span>
+    <strong>{data.confidence}</strong>
+    {
+      data.linkedNodeIds.length > 0 && (
+        <>
+          <span>Linked nodes</span>
+          <strong>{data.linkedNodeIds.length}</strong>
+        </>
+      )
+    }
+  </aside>
+  {
+    options.length > 0 && (
+      <div class="decision-brief__options">
+        {options.map((option) => (
+          <article class={`decision-option decision-option--${option.status}`}>
+            <span>{option.status}</span>
+            <h4>{option.label}</h4>
+            <p>{option.summary}</p>
+            {option.consequence && <p class="decision-option__consequence">{option.consequence}</p>}
+          </article>
+        ))}
+      </div>
+    )
+  }
+  {
+    openQuestions.length > 0 && (
+      <div class="decision-brief__questions">
+        {openQuestions.map((item) => (
+          <p>
+            {item.question}
+            {item.owner && <span>{item.owner}</span>}
+          </p>
+        ))}
+      </div>
+    )
+  }
+</section>
+
+<style>
+  .decision-brief {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 180px;
+    gap: 16px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    padding: 18px;
+  }
+
+  .decision-brief__eyebrow,
+  .decision-brief__meta span,
+  .decision-option span {
+    margin: 0;
+    color: var(--blue);
+    font-size: 0.76rem;
+    font-weight: 800;
+    letter-spacing: 0;
+    text-transform: uppercase;
+  }
+
+  .decision-brief h3 {
+    margin: 4px 0 12px;
+    font-size: 1.38rem;
+    line-height: 1.2;
+    letter-spacing: 0;
+  }
+
+  .decision-brief__recommendation {
+    margin: 0;
+    color: var(--ink);
+    font-size: 1rem;
+    line-height: 1.55;
+  }
+
+  .decision-brief__rationale {
+    margin: 10px 0 0;
+    color: var(--muted);
+    line-height: 1.55;
+  }
+
+  .decision-brief__meta {
+    display: grid;
+    align-content: start;
+    gap: 5px;
+    border-left: 1px solid var(--line);
+    padding-left: 16px;
+  }
+
+  .decision-brief__meta strong {
+    margin-bottom: 8px;
+    color: var(--ink);
+    font-size: 1.05rem;
+    text-transform: capitalize;
+  }
+
+  .decision-brief__options {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+  }
+
+  .decision-option {
+    min-height: 152px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fbfcfd;
+    padding: 14px;
+  }
+
+  .decision-option--recommended {
+    border-color: color-mix(in srgb, var(--green) 45%, var(--line));
+    background: color-mix(in srgb, var(--green) 7%, #fff);
+  }
+
+  .decision-option--rejected {
+    border-color: color-mix(in srgb, var(--red) 38%, var(--line));
+    background: color-mix(in srgb, var(--red) 6%, #fff);
+  }
+
+  .decision-option h4 {
+    margin: 8px 0;
+    font-size: 1rem;
+    line-height: 1.25;
+  }
+
+  .decision-option p {
+    margin: 0;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  .decision-option__consequence {
+    margin-top: 10px !important;
+    color: var(--ink) !important;
+  }
+
+  .decision-brief__questions {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 8px;
+  }
+
+  .decision-brief__questions p {
+    margin: 0;
+    border-left: 3px solid var(--amber);
+    padding-left: 10px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  .decision-brief__questions span {
+    display: block;
+    margin-top: 3px;
+    color: var(--ink);
+    font-size: 0.86rem;
+    font-weight: 700;
+  }
+
+  @media (max-width: 720px) {
+    .decision-brief {
+      grid-template-columns: 1fr;
+    }
+
+    .decision-brief__meta {
+      border-left: 0;
+      border-top: 1px solid var(--line);
+      padding: 12px 0 0;
+    }
+  }
+</style>

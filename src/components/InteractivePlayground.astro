@@ -1,0 +1,237 @@
+---
+import { interactivePlaygroundDataSchema } from "../core/schemas.js";
+
+interface Props {
+  artifact: string;
+  data: unknown;
+}
+
+const { artifact } = Astro.props;
+const data = interactivePlaygroundDataSchema.parse(Astro.props.data);
+const controls = data.controls.order.map((id) => data.controls.byId[id]);
+const payload = JSON.stringify({ artifact, config: data });
+---
+
+<div class="playground" data-playground data-payload={payload}>
+  <div class="playground-controls">
+    <div>
+      <h2>{data.title}</h2>
+      {data.notes && <p>{data.notes}</p>}
+    </div>
+    {
+      controls.map((control) => (
+        <label class="playground-control">
+          <span>
+            {control.label}
+            <b data-value={control.id}>{control.value}{control.unit ?? ""}</b>
+          </span>
+          <input
+            data-control={control.id}
+            type="range"
+            min={control.min}
+            max={control.max}
+            step={control.step}
+            value={control.value}
+          />
+        </label>
+      ))
+    }
+    <div class="playground-actions">
+      <button type="button" data-reset title="Reset controls">Reset</button>
+      <button type="button" data-copy title="Copy JSON Patch">Copy patch</button>
+    </div>
+  </div>
+  <pre class="playground-patch" data-patch></pre>
+</div>
+
+<script>
+  type PlaygroundControl = {
+    value: number;
+    path: string;
+    unit?: string;
+  };
+
+  type PlaygroundPayload = {
+    artifact: string;
+    config: {
+      target: string;
+      controls: {
+        order: string[];
+        byId: Record<string, PlaygroundControl>;
+      };
+    };
+  };
+
+  function initPlayground(root: Element) {
+    const rootElement = root as HTMLElement;
+    const payload = JSON.parse(rootElement.dataset.payload || "{}") as PlaygroundPayload;
+    const config = payload.config;
+    const values = Object.fromEntries(
+      config.controls.order.map((id: string) => [id, config.controls.byId[id].value])
+    );
+    const patchNode = rootElement.querySelector<HTMLElement>("[data-patch]");
+    const copyButton = rootElement.querySelector<HTMLButtonElement>("[data-copy]");
+
+    function patchText() {
+      return JSON.stringify(
+        {
+          schemaVersion: 1,
+          artifact: payload.artifact,
+          edits: [
+            {
+              target: config.target,
+              patch: config.controls.order.map((id: string) => ({
+                op: "replace",
+                path: config.controls.byId[id].path,
+                value: values[id]
+              }))
+            }
+          ]
+        },
+        null,
+        2
+      );
+    }
+
+    function render() {
+      for (const id of config.controls.order) {
+        const control = config.controls.byId[id];
+        const valueNode = rootElement.querySelector<HTMLElement>(`[data-value="${id}"]`);
+        if (valueNode) {
+          valueNode.textContent = `${values[id]}${control.unit || ""}`;
+        }
+      }
+      if (patchNode) {
+        patchNode.textContent = patchText();
+      }
+    }
+
+    rootElement.querySelectorAll<HTMLInputElement>("[data-control]").forEach((input) => {
+      input.addEventListener("input", () => {
+        const id = input.dataset.control;
+        if (!id) {
+          return;
+        }
+        values[id] = Number(input.value);
+        render();
+      });
+    });
+
+    rootElement.querySelector("[data-reset]")?.addEventListener("click", () => {
+      for (const id of config.controls.order) {
+        const control = config.controls.byId[id];
+        values[id] = control.value;
+        const input = rootElement.querySelector<HTMLInputElement>(`[data-control="${id}"]`);
+        if (input) {
+          input.value = String(control.value);
+        }
+      }
+      render();
+    });
+
+    copyButton?.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(patchText());
+      const previous = copyButton.textContent;
+      copyButton.textContent = "Copied";
+      window.setTimeout(() => {
+        copyButton.textContent = previous;
+      }, 1400);
+    });
+
+    render();
+  }
+
+  document.querySelectorAll("[data-playground]").forEach(initPlayground);
+</script>
+
+<style>
+  .playground {
+    display: grid;
+    grid-template-columns: minmax(280px, 0.74fr) minmax(320px, 1fr);
+    gap: 16px;
+    align-items: stretch;
+  }
+
+  .playground-controls,
+  .playground-patch {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+  }
+
+  .playground-controls {
+    display: grid;
+    gap: 16px;
+    padding: 18px;
+  }
+
+  .playground-controls h2 {
+    margin: 0 0 8px;
+    font-size: 1.05rem;
+    letter-spacing: 0;
+  }
+
+  .playground-controls p {
+    margin: 0;
+    color: var(--muted);
+    line-height: 1.55;
+  }
+
+  .playground-control {
+    display: grid;
+    gap: 10px;
+  }
+
+  .playground-control span {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+
+  .playground-control b {
+    color: var(--ink);
+  }
+
+  .playground-control input {
+    width: 100%;
+  }
+
+  .playground-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .playground-actions button {
+    min-height: 36px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #f9fbfc;
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+
+  .playground-actions button:hover {
+    border-color: var(--blue);
+  }
+
+  .playground-patch {
+    margin: 0;
+    min-height: 280px;
+    overflow: auto;
+    padding: 16px;
+    background: var(--code-bg);
+    color: var(--code-ink);
+    line-height: 1.5;
+  }
+
+  @media (max-width: 860px) {
+    .playground {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

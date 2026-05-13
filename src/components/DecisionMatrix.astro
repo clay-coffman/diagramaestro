@@ -1,0 +1,56 @@
+---
+import { decisionMatrixDataSchema } from "../core/schemas.js";
+
+const data = decisionMatrixDataSchema.parse(Astro.props.data);
+const items = data.items.order.map((id) => data.items.byId[id]);
+---
+
+<div class="artifact-table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Severity</th>
+        <th>Finding</th>
+        <th>Rationale</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {
+        items.map((item) => (
+          <tr>
+            <td><span class={`severity severity--${item.severity}`}>{item.severity}</span></td>
+            <th>{item.title}</th>
+            <td>{item.rationale}</td>
+            <td>{item.status ?? "open"}</td>
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+</div>
+
+<style>
+  .severity {
+    display: inline-flex;
+    min-width: 72px;
+    justify-content: center;
+    border-radius: 999px;
+    padding: 4px 8px;
+    color: #fff;
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+
+  .severity--low {
+    background: var(--green);
+  }
+
+  .severity--medium {
+    background: var(--amber);
+  }
+
+  .severity--high {
+    background: var(--red);
+  }
+</style>

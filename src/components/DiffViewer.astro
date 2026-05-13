@@ -1,0 +1,58 @@
+---
+import { diffLines } from "diff";
+import { diffViewerDataSchema } from "../core/schemas.js";
+
+const data = diffViewerDataSchema.parse(Astro.props.data);
+const diff = diffLines(data.before, data.after);
+---
+
+<div class="diff-viewer">
+  <div class="diff-title-row">
+    <strong>{data.beforeTitle}</strong>
+    <strong>{data.afterTitle}</strong>
+  </div>
+  <pre aria-label="Diff output">{
+    diff
+      .map((part) => {
+        const prefix = part.added ? "+ " : part.removed ? "- " : "  ";
+        return part.value
+          .split("\n")
+          .filter((line, index, lines) => line.length > 0 || index < lines.length - 1)
+          .map((line) => `${prefix}${line}`)
+          .join("\n");
+      })
+      .filter(Boolean)
+      .join("\n")
+  }</pre>
+</div>
+
+<style>
+  .diff-viewer {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--code-bg);
+  }
+
+  .diff-title-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-bottom: 1px solid #2a3845;
+    background: #18232d;
+  }
+
+  .diff-title-row strong {
+    padding: 10px 14px;
+    color: var(--code-ink);
+    font-size: 0.86rem;
+  }
+
+  pre {
+    margin: 0;
+    min-height: 128px;
+    overflow: auto;
+    padding: 16px;
+    color: var(--code-ink);
+    line-height: 1.55;
+  }
+</style>

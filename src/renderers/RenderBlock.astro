@@ -1,0 +1,58 @@
+---
+import AnnotatedCode from "../components/AnnotatedCode.astro";
+import ArchitectureMap from "../components/ArchitectureMap.astro";
+import Callout from "../components/Callout.astro";
+import ComparisonGrid from "../components/ComparisonGrid.astro";
+import DecisionBrief from "../components/DecisionBrief.astro";
+import DecisionMatrix from "../components/DecisionMatrix.astro";
+import DiffViewer from "../components/DiffViewer.astro";
+import FlowDiagram from "../components/FlowDiagram.astro";
+import InteractivePlayground from "../components/InteractivePlayground.astro";
+import {
+  readArtifactData,
+  readArtifactText
+} from "../core/render-data.js";
+import type { ArtifactBlock } from "../core/schemas.js";
+import { renderMdxToHtml } from "./render-mdx.js";
+
+interface Props {
+  projectRoot: string;
+  slug: string;
+  blockId: string;
+  block: ArtifactBlock;
+}
+
+const { projectRoot, slug, blockId, block } = Astro.props;
+let markdownHtml = "";
+let data: unknown;
+let code = "";
+let annotations: unknown;
+
+if (block.type === "markdown") {
+  const source = await readArtifactText(projectRoot, slug, block.source);
+  markdownHtml = await renderMdxToHtml(source);
+} else if ("data" in block) {
+  data = await readArtifactData(projectRoot, slug, block.data);
+}
+
+if (block.type === "annotated_code") {
+  code = await readArtifactText(projectRoot, slug, block.source);
+  annotations = await readArtifactData(projectRoot, slug, block.annotations);
+}
+---
+
+<section class={`artifact-block artifact-block--${block.type}`} id={blockId}>
+  {block.title && <h2>{block.title}</h2>}
+
+  {block.type === "markdown" && <div class="artifact-prose" set:html={markdownHtml} />}
+
+  {block.type === "callout" && <Callout data={data} />}
+  {block.type === "comparison_grid" && <ComparisonGrid data={data} />}
+  {block.type === "decision_matrix" && <DecisionMatrix data={data} />}
+  {block.type === "decision_brief" && <DecisionBrief data={data} />}
+  {block.type === "flow_diagram" && <FlowDiagram data={data} />}
+  {block.type === "architecture_map" && <ArchitectureMap data={data} renderer={block.renderer} />}
+  {block.type === "annotated_code" && <AnnotatedCode code={code} data={annotations} />}
+  {block.type === "diff_viewer" && <DiffViewer data={data} />}
+  {block.type === "interactive_playground" && <InteractivePlayground artifact={slug} data={data} />}
+</section>

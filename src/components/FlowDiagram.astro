@@ -1,0 +1,119 @@
+---
+import { flowDiagramDataSchema } from "../core/schemas.js";
+
+const data = flowDiagramDataSchema.parse(Astro.props.data);
+const nodes = data.nodes.order.map((id) => data.nodes.byId[id]);
+const edges = data.edges.order.map((id) => data.edges.byId[id]);
+---
+
+<div class="flow-wrap">
+  <ol class="flow-nodes">
+    {
+      nodes.map((node, index) => (
+        <li>
+          <span class="flow-index">{index + 1}</span>
+          <strong>{node.label}</strong>
+          {node.detail && <p>{node.detail}</p>}
+        </li>
+      ))
+    }
+  </ol>
+  <div class="flow-edges" aria-label="Flow edges">
+    {
+      edges.map((edge) => (
+        <div class="flow-edge">
+          <span>{data.nodes.byId[edge.from]?.label ?? edge.from}</span>
+          <b>to</b>
+          <span>{data.nodes.byId[edge.to]?.label ?? edge.to}</span>
+          {edge.label && <em>{edge.label}</em>}
+        </div>
+      ))
+    }
+  </div>
+</div>
+
+<style>
+  .flow-wrap {
+    display: grid;
+    gap: 16px;
+  }
+
+  .flow-nodes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .flow-nodes li {
+    min-height: 132px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    padding: 16px;
+  }
+
+  .flow-index {
+    display: inline-flex;
+    width: 28px;
+    height: 28px;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12px;
+    border-radius: 50%;
+    background: var(--blue);
+    color: #fff;
+    font-size: 0.82rem;
+    font-weight: 700;
+  }
+
+  .flow-nodes strong {
+    display: block;
+    margin-bottom: 8px;
+  }
+
+  .flow-nodes p {
+    margin: 0;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  .flow-edges {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 8px;
+  }
+
+  .flow-edge {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 8px;
+    align-items: center;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fbfcfd;
+    padding: 10px 12px;
+    color: var(--muted);
+  }
+
+  .flow-edge span,
+  .flow-edge em {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .flow-edge b {
+    color: var(--blue);
+    font-size: 0.78rem;
+    text-transform: uppercase;
+  }
+
+  .flow-edge em {
+    grid-column: 1 / -1;
+    color: var(--green);
+    font-style: normal;
+    font-size: 0.86rem;
+  }
+</style>

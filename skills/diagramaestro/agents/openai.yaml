@@ -1,0 +1,4 @@
+interface:
+  display_name: "Diagramaestro"
+  short_description: "Create, preview, and edit decision-grade Diagramaestro artifacts"
+  default_prompt: "Use Diagramaestro to create architecture maps and structured artifacts from source files. Prefer architecture_map for diagrams, validate, build, and preview with dia dev."

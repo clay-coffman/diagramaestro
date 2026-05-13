@@ -1,0 +1,38 @@
+---
+import ArtifactLayout from "../components/ArtifactLayout.astro";
+import RenderBlock from "../renderers/RenderBlock.astro";
+import {
+  getRendererProjectRoot,
+  listArtifactSlugs,
+  loadManifest
+} from "../core/render-data.js";
+
+export const prerender = true;
+
+export async function getStaticPaths() {
+  const projectRoot = getRendererProjectRoot();
+  const requestedSlug = process.env.DIAGRAMAESTRO_SLUG;
+  const slugs = requestedSlug ? [requestedSlug] : await listArtifactSlugs(projectRoot);
+
+  return slugs.map((slug) => ({
+    params: { slug }
+  }));
+}
+
+const projectRoot = getRendererProjectRoot();
+const slug = Astro.params.slug!;
+const manifest = await loadManifest(projectRoot, slug);
+---
+
+<ArtifactLayout manifest={manifest} slug={slug}>
+  {
+    manifest.blocks.order.map((blockId) => (
+      <RenderBlock
+        projectRoot={projectRoot}
+        slug={slug}
+        blockId={blockId}
+        block={manifest.blocks.byId[blockId]}
+      />
+    ))
+  }
+</ArtifactLayout>
