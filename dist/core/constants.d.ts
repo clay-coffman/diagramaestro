@@ -3,6 +3,7 @@ export declare const ARTIFACTS_DIR = ".diagramaestro/artifacts";
 export declare const DIST_DIR = ".diagramaestro/dist";
 export declare const EXPORTS_DIR = ".diagramaestro/exports";
 export declare const BUILD_DIR = ".diagramaestro/.build";
+export declare const HISTORY_DIR = ".diagramaestro/history";
 export declare const MANIFEST_FILE = "manifest.yaml";
 export declare const MARKER_START = "<!-- BEGIN DIAGRAMAESTRO -->";
 export declare const MARKER_END = "<!-- END DIAGRAMAESTRO -->";

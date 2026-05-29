@@ -8,11 +8,16 @@ import type { ArchitectureMapData } from "./schemas.js";
 
 export interface ArchitectureMapBundle {
   source: ArchitectureMapData;
+  displayMode: "architecture" | "workflow";
   sprottyModel: SGraph;
   canvas: {
     width: number;
     height: number;
   };
+}
+
+export interface ArchitectureMapBuildOptions {
+  mode?: "architecture" | "workflow";
 }
 
 interface LayoutNode {
@@ -23,20 +28,49 @@ interface LayoutNode {
   height: number;
 }
 
-const NODE_WIDTH = 220;
-const NODE_HEIGHT = 104;
-const LANE_HEADER_WIDTH = 168;
-const LANE_GAP = 28;
-const NODE_GAP_X = 92;
-const NODE_GAP_Y = 24;
-const PADDING = 28;
+interface LayoutSettings {
+  mode: "architecture" | "workflow";
+  nodeWidth: number;
+  nodeHeight: number;
+  laneHeaderWidth: number;
+  laneGap: number;
+  nodeGapX: number;
+  nodeGapY: number;
+  padding: number;
+}
+
+const ARCHITECTURE_LAYOUT: LayoutSettings = {
+  mode: "architecture",
+  nodeWidth: 220,
+  nodeHeight: 104,
+  laneHeaderWidth: 168,
+  laneGap: 28,
+  nodeGapX: 92,
+  nodeGapY: 24,
+  padding: 28
+};
+
+const WORKFLOW_LAYOUT: LayoutSettings = {
+  mode: "workflow",
+  nodeWidth: 178,
+  nodeHeight: 78,
+  laneHeaderWidth: 150,
+  laneGap: 22,
+  nodeGapX: 108,
+  nodeGapY: 18,
+  padding: 24
+};
 const ElkConstructor = ElkConstructorImport as unknown as new () => ELK;
 
-export async function buildArchitectureMapBundle(data: ArchitectureMapData): Promise<ArchitectureMapBundle> {
-  const layoutNodes = await layoutNodesWithElk(data);
+export async function buildArchitectureMapBundle(
+  data: ArchitectureMapData,
+  options: ArchitectureMapBuildOptions = {}
+): Promise<ArchitectureMapBundle> {
+  const settings = options.mode === "workflow" ? WORKFLOW_LAYOUT : ARCHITECTURE_LAYOUT;
+  const layoutNodes = await layoutNodesWithElk(data, settings);
   const layoutById = new Map(layoutNodes.map((node) => [node.id, node]));
-  const laneBounds = computeLaneBounds(data, layoutById);
-  const groupBounds = computeGroupBounds(data, layoutById);
+  const laneBounds = computeLaneBounds(data, layoutById, settings);
+  const groupBounds = computeGroupBounds(data, layoutById, settings);
   const width = Math.max(
     960,
     Math.ceil(
@@ -44,14 +78,17 @@ export async function buildArchitectureMapBundle(data: ArchitectureMapData): Pro
         ...layoutNodes.map((node) => node.x + node.width),
         ...laneBounds.map((lane) => lane.x + lane.width),
         ...groupBounds.map((group) => group.x + group.width)
-      ) + PADDING
+      ) + settings.padding
     )
   );
   const height = Math.max(
     420,
-    Math.ceil(Math.max(...laneBounds.map((lane) => lane.y + lane.height), ...layoutNodes.map((node) => node.y + node.height)) + PADDING)
+    Math.ceil(
+      Math.max(...laneBounds.map((lane) => lane.y + lane.height), ...layoutNodes.map((node) => node.y + node.height)) +
+        settings.padding
+    )
   );
-  const initialZoom = Math.min(1, 820 / width);
+  const initialZoom = Math.min(1, (settings.mode === "workflow" ? 1040 : 820) / width);
 
   const children: SModelElement[] = [
     ...laneBounds.map((lane) => ({
@@ -59,7 +96,7 @@ export async function buildArchitectureMapBundle(data: ArchitectureMapData): Pro
       id: lane.id,
       position: { x: lane.x, y: lane.y },
       size: { width: lane.width, height: lane.height },
-      cssClasses: ["dia-lane", `dia-lane-tone-${lane.tone}`],
+      cssClasses: ["dia-lane", `dia-lane-tone-${lane.tone}`, `dia-lane-display-${settings.mode}`],
       data: lane
     })),
     ...groupBounds.map((group) => ({
@@ -70,12 +107,13 @@ export async function buildArchitectureMapBundle(data: ArchitectureMapData): Pro
       cssClasses: ["dia-group", `dia-group-tone-${group.tone}`],
       data: group
     })),
-    ...data.edges.order.map((edgeId) => edgeToSprotty(data, edgeId, layoutById)),
-    ...data.nodes.order.map((nodeId) => nodeToSprotty(data, nodeId, layoutById))
+    ...data.edges.order.map((edgeId) => edgeToSprotty(data, edgeId, layoutById, settings.mode)),
+    ...data.nodes.order.map((nodeId) => nodeToSprotty(data, nodeId, layoutById, settings.mode))
   ];
 
   return {
     source: data,
+    displayMode: settings.mode,
     sprottyModel: {
       type: "graph",
       id: "dia-architecture-graph",
@@ -89,7 +127,7 @@ export async function buildArchitectureMapBundle(data: ArchitectureMapData): Pro
   };
 }
 
-async function layoutNodesWithElk(data: ArchitectureMapData): Promise<LayoutNode[]> {
+async function layoutNodesWithElk(data: ArchitectureMapData, settings: LayoutSettings): Promise<LayoutNode[]> {
   try {
     const elk = new ElkConstructor();
     const graph: ElkNode = {
@@ -98,10 +136,10 @@ async function layoutNodesWithElk(data: ArchitectureMapData): Promise<LayoutNode
         "elk.algorithm": "layered",
         "elk.direction": "RIGHT",
         "elk.edgeRouting": "ORTHOGONAL",
-        "elk.layered.spacing.nodeNodeBetweenLayers": String(NODE_GAP_X),
-        "elk.spacing.nodeNode": String(NODE_GAP_Y)
+        "elk.layered.spacing.nodeNodeBetweenLayers": String(settings.nodeGapX),
+        "elk.spacing.nodeNode": String(settings.nodeGapY)
       },
-      children: data.nodes.order.map((id) => ({ id, width: NODE_WIDTH, height: NODE_HEIGHT })),
+      children: data.nodes.order.map((id) => ({ id, width: settings.nodeWidth, height: settings.nodeHeight })),
       edges: data.edges.order.map((id) => {
         const edge = data.edges.byId[id];
         return {
@@ -114,27 +152,31 @@ async function layoutNodesWithElk(data: ArchitectureMapData): Promise<LayoutNode
     const laidOut = await elk.layout(graph);
     const laidOutNodes = (laidOut.children ?? []) as Array<ElkNode & { x?: number }>;
     const elkPositions = new Map<string, number>(laidOutNodes.map((node) => [node.id, node.x ?? 0]));
-    return layoutNodesByLane(data, elkPositions);
+    return layoutNodesByLane(data, elkPositions, settings);
   } catch {
-    return layoutNodesByLane(data, new Map());
+    return layoutNodesByLane(data, new Map(), settings);
   }
 }
 
-function layoutNodesByLane(data: ArchitectureMapData, elkXByNode: Map<string, number>): LayoutNode[] {
+function layoutNodesByLane(
+  data: ArchitectureMapData,
+  elkXByNode: Map<string, number>,
+  settings: LayoutSettings
+): LayoutNode[] {
   const levelByNode = computeLevels(data);
   const laneY = new Map<string, number>();
-  let cursorY = PADDING;
+  let cursorY = settings.padding;
 
   for (const laneId of data.lanes.order) {
     const count = data.nodes.order.filter((nodeId) => data.nodes.byId[nodeId].lane === laneId).length;
-    const laneHeight = laneHeightForCount(count);
+    const laneHeight = laneHeightForCount(count, settings);
     laneY.set(laneId, cursorY);
-    cursorY += laneHeight + LANE_GAP;
+    cursorY += laneHeight + settings.laneGap;
   }
 
   const laneSlots = new Map<string, number>();
   const maxElkX = Math.max(...Array.from(elkXByNode.values()), 1);
-  const levelWidth = NODE_WIDTH + NODE_GAP_X;
+  const levelWidth = settings.nodeWidth + settings.nodeGapX;
 
   return data.nodes.order.map((nodeId) => {
     const node = data.nodes.byId[nodeId];
@@ -146,10 +188,16 @@ function layoutNodesByLane(data: ArchitectureMapData, elkXByNode: Map<string, nu
 
     return {
       id: nodeId,
-      x: LANE_HEADER_WIDTH + PADDING + Math.max(levelByNode.get(nodeId) ?? 0, Math.round(normalizedElkX)) * levelWidth,
-      y: (laneY.get(node.lane) ?? PADDING) + PADDING + slot * (NODE_HEIGHT + NODE_GAP_Y),
-      width: NODE_WIDTH,
-      height: NODE_HEIGHT
+      x:
+        settings.laneHeaderWidth +
+        settings.padding +
+        Math.max(levelByNode.get(nodeId) ?? 0, Math.round(normalizedElkX)) * levelWidth,
+      y:
+        (laneY.get(node.lane) ?? settings.padding) +
+        settings.padding +
+        slot * (settings.nodeHeight + settings.nodeGapY),
+      width: settings.nodeWidth,
+      height: settings.nodeHeight
     };
   });
 }
@@ -175,30 +223,34 @@ function computeLevels(data: ArchitectureMapData): Map<string, number> {
   return levels;
 }
 
-function computeLaneBounds(data: ArchitectureMapData, layoutById: Map<string, LayoutNode>) {
+function computeLaneBounds(
+  data: ArchitectureMapData,
+  layoutById: Map<string, LayoutNode>,
+  settings: LayoutSettings
+) {
   const maxRight = Math.max(...Array.from(layoutById.values()).map((node) => node.x + node.width), 720);
-  let y = PADDING;
+  let y = settings.padding;
   return data.lanes.order.map((laneId) => {
     const lane = data.lanes.byId[laneId];
     const count = data.nodes.order.filter((nodeId) => data.nodes.byId[nodeId].lane === laneId).length;
-    const height = laneHeightForCount(count);
+    const height = laneHeightForCount(count, settings);
     const result = {
       id: `lane-${laneId}`,
       laneId,
       label: lane.label,
       detail: lane.detail,
       tone: lane.tone,
-      x: PADDING,
+      x: settings.padding,
       y,
-      width: maxRight + PADDING - PADDING,
+      width: maxRight,
       height
     };
-    y += height + LANE_GAP;
+    y += height + settings.laneGap;
     return result;
   });
 }
 
-function computeGroupBounds(data: ArchitectureMapData, layoutById: Map<string, LayoutNode>) {
+function computeGroupBounds(data: ArchitectureMapData, layoutById: Map<string, LayoutNode>, settings: LayoutSettings) {
   return data.groups.order.flatMap((groupId) => {
     const group = data.groups.byId[groupId];
     const nodes = group.nodeIds.map((nodeId) => layoutById.get(nodeId)).filter((node): node is LayoutNode => Boolean(node));
@@ -216,16 +268,21 @@ function computeGroupBounds(data: ArchitectureMapData, layoutById: Map<string, L
         label: group.label,
         detail: group.detail,
         tone: group.tone,
-        x: minX - 18,
-        y: minY - 38,
-        width: maxX - minX + 36,
-        height: maxY - minY + 56
+        x: minX - settings.padding / 1.5,
+        y: minY - settings.padding - 10,
+        width: maxX - minX + (settings.padding / 1.5) * 2,
+        height: maxY - minY + settings.padding * 2
       }
     ];
   });
 }
 
-function nodeToSprotty(data: ArchitectureMapData, nodeId: string, layoutById: Map<string, LayoutNode>): SModelElement {
+function nodeToSprotty(
+  data: ArchitectureMapData,
+  nodeId: string,
+  layoutById: Map<string, LayoutNode>,
+  mode: "architecture" | "workflow"
+): SModelElement {
   const node = data.nodes.byId[nodeId];
   const layout = layoutById.get(nodeId);
   if (!layout) {
@@ -241,8 +298,10 @@ function nodeToSprotty(data: ArchitectureMapData, nodeId: string, layoutById: Ma
       "dia-node",
       `dia-node-kind-${node.kind}`,
       `dia-node-status-${node.status}`,
-      node.risk ? `dia-node-risk-${node.risk}` : "dia-node-risk-none"
-    ],
+      node.risk ? `dia-node-risk-${node.risk}` : "dia-node-risk-none",
+      `dia-node-display-${mode}`,
+      "workflowKind" in node && typeof node.workflowKind === "string" ? `dia-workflow-kind-${node.workflowKind}` : ""
+    ].filter(Boolean),
     data: node
   } as SModelElement;
 }
@@ -250,7 +309,8 @@ function nodeToSprotty(data: ArchitectureMapData, nodeId: string, layoutById: Ma
 function edgeToSprotty(
   data: ArchitectureMapData,
   edgeId: string,
-  layoutById: Map<string, LayoutNode>
+  layoutById: Map<string, LayoutNode>,
+  mode: "architecture" | "workflow"
 ): SModelElement {
   const edge = data.edges.byId[edgeId];
   const from = layoutById.get(edge.from);
@@ -273,12 +333,17 @@ function edgeToSprotty(
       "dia-edge",
       `dia-edge-kind-${edge.kind}`,
       `dia-edge-outcome-${edge.outcome}`,
-      `dia-edge-criticality-${edge.criticality}`
-    ],
+      `dia-edge-criticality-${edge.criticality}`,
+      `dia-edge-display-${mode}`,
+      "workflowKind" in edge && typeof edge.workflowKind === "string" ? `dia-transition-kind-${edge.workflowKind}` : ""
+    ].filter(Boolean),
     data: edge
   } as SModelElement;
 }
 
-function laneHeightForCount(count: number): number {
-  return Math.max(168, PADDING * 2 + Math.max(1, count) * NODE_HEIGHT + Math.max(0, count - 1) * NODE_GAP_Y);
+function laneHeightForCount(count: number, settings: LayoutSettings): number {
+  return Math.max(
+    settings.mode === "workflow" ? 126 : 168,
+    settings.padding * 2 + Math.max(1, count) * settings.nodeHeight + Math.max(0, count - 1) * settings.nodeGapY
+  );
 }

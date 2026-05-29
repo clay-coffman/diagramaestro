@@ -1,5 +1,5 @@
 import path from "node:path";
-import { ARTIFACTS_DIR, BUILD_DIR, DIST_DIR, EXPORTS_DIR } from "./constants.js";
+import { ARTIFACTS_DIR, BUILD_DIR, DIST_DIR, EXPORTS_DIR, HISTORY_DIR } from "./constants.js";
 import { slugSchema } from "./schemas.js";
 
 export interface ProjectPaths {
@@ -9,6 +9,7 @@ export interface ProjectPaths {
   distDir: string;
   exportsDir: string;
   buildDir: string;
+  historyDir: string;
 }
 
 export function getProjectPaths(projectRoot: string): ProjectPaths {
@@ -19,7 +20,8 @@ export function getProjectPaths(projectRoot: string): ProjectPaths {
     artifactsDir: path.join(root, ARTIFACTS_DIR),
     distDir: path.join(root, DIST_DIR),
     exportsDir: path.join(root, EXPORTS_DIR),
-    buildDir: path.join(root, BUILD_DIR)
+    buildDir: path.join(root, BUILD_DIR),
+    historyDir: path.join(root, HISTORY_DIR)
   };
 }
 

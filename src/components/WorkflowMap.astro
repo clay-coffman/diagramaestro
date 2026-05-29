@@ -1,0 +1,16 @@
+---
+import ArchitectureMap from "./ArchitectureMap.astro";
+import { workflowMapDataSchema } from "../core/schemas.js";
+import { workflowMapToArchitectureMapData } from "../core/workflow-map.js";
+
+interface Props {
+  data: unknown;
+  renderer?: "sprotty" | "static_svg";
+}
+
+const { renderer = "sprotty" } = Astro.props;
+const workflowData = workflowMapDataSchema.parse(Astro.props.data);
+const architectureData = workflowMapToArchitectureMapData(workflowData);
+---
+
+<ArchitectureMap data={architectureData} renderer={renderer} variant="workflow" />

@@ -5,23 +5,25 @@ import { architectureMapDataSchema } from "../core/schemas.js";
 interface Props {
   data: unknown;
   renderer?: "sprotty" | "static_svg";
+  variant?: "architecture" | "workflow";
 }
 
-const { renderer = "sprotty" } = Astro.props;
+const { renderer = "sprotty", variant = "architecture" } = Astro.props;
 const data = architectureMapDataSchema.parse(Astro.props.data);
-const bundle = await buildArchitectureMapBundle(data);
+const bundle = await buildArchitectureMapBundle(data, { mode: variant });
 const effectiveRenderer = renderer;
 const mapId = `architecture-map-${crypto.randomUUID()}`;
 const json = JSON.stringify(bundle).replace(/</g, "\\u003c");
 const firstViewId = bundle.source.views.order[0] ?? "default";
 const firstView = bundle.source.views.byId[firstViewId];
 const nodes = bundle.source.nodes.order.map((id) => bundle.source.nodes.byId[id]);
+const mapLabel = variant === "workflow" ? "Workflow map" : "Architecture map";
 ---
 
-<div class="architecture-map" data-renderer={effectiveRenderer} data-map-id={mapId}>
+<div class={`architecture-map architecture-map--${variant}`} data-renderer={effectiveRenderer} data-map-id={mapId}>
   <div class="architecture-map__toolbar">
     <div>
-      <p>Architecture map</p>
+      <p>{mapLabel}</p>
       <h3>{bundle.source.title}</h3>
       {bundle.source.question && <span>{bundle.source.question}</span>}
     </div>
@@ -55,7 +57,7 @@ const nodes = bundle.source.nodes.order.map((id) => bundle.source.nodes.byId[id]
             <article>
               <span>{node.kind}</span>
               <h4>{node.label}</h4>
-              {node.detail && <p>{node.detail}</p>}
+              {variant !== "workflow" && node.detail && <p>{node.detail}</p>}
             </article>
           ))}
         </div>
@@ -64,7 +66,7 @@ const nodes = bundle.source.nodes.order.map((id) => bundle.source.nodes.byId[id]
     <aside class="architecture-map__inspector" data-dia-inspector>
       <p>Selected element</p>
       <h4>{firstView?.label ?? "Default view"}</h4>
-      <span>{firstView?.description ?? "Click a node or edge to inspect architecture details."}</span>
+      <span>{firstView?.description ?? "Click a node or edge to inspect details."}</span>
     </aside>
   </div>
 
@@ -230,7 +232,98 @@ const nodes = bundle.source.nodes.order.map((id) => bundle.source.nodes.byId[id]
     filter: drop-shadow(0 4px 10px rgba(24, 32, 38, 0.08));
   }
 
+  .architecture-map__canvas :global(.dia-node-display-workflow rect),
+  .architecture-map__canvas :global(.dia-node-display-workflow path),
+  .architecture-map__canvas :global(.dia-node-display-workflow ellipse) {
+    cursor: pointer;
+  }
+
+  .architecture-map__canvas :global(.dia-node-display-workflow .dia-workflow-shape) {
+    fill: #ffffff;
+    stroke: #7a8b99;
+    stroke-width: 1.4;
+    filter: drop-shadow(0 5px 12px rgba(24, 32, 38, 0.1));
+  }
+
+  .architecture-map__canvas :global(.dia-node-display-workflow .dia-workflow-badge) {
+    fill: #172128;
+    stroke: #fff;
+    stroke-width: 2;
+  }
+
+  .architecture-map__canvas :global(.dia-node-display-workflow .dia-workflow-badge-text) {
+    fill: #fff;
+    font-size: 10px;
+    font-weight: 800;
+    text-anchor: middle;
+  }
+
+  .architecture-map__canvas :global(.dia-node-display-workflow .dia-workflow-symbol) {
+    fill: #52616c;
+    font-size: 11px;
+    font-weight: 900;
+    text-anchor: middle;
+  }
+
+  .architecture-map__canvas :global(.dia-node-display-workflow .dia-workflow-title) {
+    font-size: 13px;
+  }
+
+  .architecture-map__canvas :global(.dia-node-display-workflow .dia-workflow-kind) {
+    fill: #6a7883;
+    font-size: 10px;
+  }
+
+  .architecture-map__canvas :global(.dia-node-display-workflow .dia-workflow-status) {
+    fill: #172128;
+    font-size: 10px;
+    font-weight: 900;
+    text-anchor: middle;
+  }
+
+  .architecture-map__canvas :global(.dia-node-display-workflow.dia-node-status-danger .dia-workflow-shape),
+  .architecture-map__canvas :global(.dia-node-display-workflow.dia-workflow-kind-failure .dia-workflow-shape) {
+    stroke: var(--red);
+    stroke-width: 2;
+  }
+
+  .architecture-map__canvas :global(.dia-node-display-workflow.dia-node-status-warning .dia-workflow-shape) {
+    stroke: var(--amber);
+    stroke-width: 2;
+  }
+
+  .architecture-map__canvas :global(.dia-node-display-workflow.dia-node-status-success .dia-workflow-shape) {
+    stroke: var(--green);
+    stroke-width: 2;
+  }
+
+  .architecture-map__canvas :global(.dia-workflow-kind-decision .dia-workflow-shape) {
+    fill: #fff9eb;
+  }
+
+  .architecture-map__canvas :global(.dia-workflow-kind-datastore .dia-workflow-shape),
+  .architecture-map__canvas :global(.dia-workflow-kind-datastore .dia-workflow-datastore-cap) {
+    fill: #eef8f3;
+    stroke: var(--green);
+    stroke-width: 1.4;
+  }
+
+  .architecture-map__canvas :global(.dia-workflow-kind-external .dia-workflow-shape) {
+    fill: #eef7ff;
+  }
+
+  .architecture-map__canvas :global(.dia-workflow-kind-human .dia-workflow-shape) {
+    fill: #f8f4ff;
+  }
+
+  .architecture-map__canvas :global(.dia-workflow-datastore-base) {
+    fill: none;
+    stroke: var(--green);
+    stroke-width: 1.1;
+  }
+
   .architecture-map__canvas :global(.dia-node:hover rect),
+  .architecture-map__canvas :global(.dia-node:hover .dia-workflow-shape),
   .architecture-map__canvas :global(.dia-edge:hover path) {
     stroke: var(--blue);
     stroke-width: 2;
@@ -297,6 +390,15 @@ const nodes = bundle.source.nodes.order.map((id) => bundle.source.nodes.byId[id]
     stroke-width: 2.2;
   }
 
+  .architecture-map__canvas :global(.dia-transition-kind-failure path) {
+    stroke: var(--red);
+    stroke-dasharray: 7 5;
+  }
+
+  .architecture-map__canvas :global(.dia-transition-kind-success path) {
+    stroke: var(--green);
+  }
+
   .architecture-map__canvas :global(.dia-edge-label) {
     fill: #33424c;
     paint-order: stroke;
@@ -361,6 +463,18 @@ const nodes = bundle.source.nodes.order.map((id) => bundle.source.nodes.byId[id]
     margin: 0;
     color: var(--muted);
     line-height: 1.5;
+  }
+
+  .architecture-map--workflow {
+    border-color: #cfdbe3;
+  }
+
+  .architecture-map--workflow .architecture-map__toolbar {
+    background: #f7fafb;
+  }
+
+  .architecture-map--workflow .architecture-map__body {
+    grid-template-columns: minmax(0, 1fr) 300px;
   }
 
   @media (max-width: 880px) {

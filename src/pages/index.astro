@@ -1,0 +1,381 @@
+---
+import fs from "node:fs/promises";
+import path from "node:path";
+import { getRendererProjectRoot, listArtifactSlugs, loadManifest } from "../core/render-data.js";
+import { artifactRoot } from "../core/paths.js";
+import { readArtifactHistory } from "../core/history.js";
+import { validateArtifacts } from "../core/validate.js";
+
+export const prerender = true;
+
+interface ArtifactSummary {
+  slug: string;
+  title: string;
+  description?: string;
+  status: "ok" | "error" | "warning";
+  issueCount: number;
+  historyCount: number;
+  lastSnapshot?: string;
+  lastModified?: string;
+}
+
+const projectRoot = getRendererProjectRoot();
+const requestedSlug = process.env.DIAGRAMAESTRO_SELECTED_SLUG;
+const slugs = await listArtifactSlugs(projectRoot);
+const summaries = await Promise.all(slugs.map((slug) => loadArtifactSummary(projectRoot, slug)));
+
+async function loadArtifactSummary(projectRoot: string, slug: string): Promise<ArtifactSummary> {
+  const validation = await validateArtifacts(projectRoot, slug);
+  const errors = validation.issues.filter((issue) => issue.level === "error");
+  const warnings = validation.issues.filter((issue) => issue.level === "warning");
+  const status = errors.length > 0 ? "error" : warnings.length > 0 ? "warning" : "ok";
+  const history = await readArtifactHistory(projectRoot, slug);
+  const latestHistory = history.entries.at(-1);
+  let title = slug;
+  let description: string | undefined;
+
+  try {
+    const manifest = await loadManifest(projectRoot, slug);
+    title = manifest.title;
+    description = manifest.description;
+  } catch {
+    title = slug;
+    description = "Manifest could not be loaded.";
+  }
+
+  return {
+    slug,
+    title,
+    description,
+    status,
+    issueCount: errors.length + warnings.length,
+    historyCount: history.entries.length,
+    lastSnapshot: latestHistory?.createdAt,
+    lastModified: await getLatestModifiedTime(artifactRoot(projectRoot, slug))
+  };
+}
+
+async function getLatestModifiedTime(root: string): Promise<string | undefined> {
+  let latest = 0;
+  async function visit(dir: string): Promise<void> {
+    const entries = await fs.readdir(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      const filePath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        await visit(filePath);
+      } else if (entry.isFile()) {
+        const stats = await fs.stat(filePath);
+        latest = Math.max(latest, stats.mtimeMs);
+      }
+    }
+  }
+  try {
+    await visit(root);
+  } catch {
+    return undefined;
+  }
+  return latest > 0 ? new Date(latest).toISOString() : undefined;
+}
+
+function formatDate(value?: string): string {
+  if (!value) {
+    return "Never";
+  }
+  return new Intl.DateTimeFormat("en", {
+    dateStyle: "medium",
+    timeStyle: "short"
+  }).format(new Date(value));
+}
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dia Artifacts</title>
+  </head>
+  <body>
+    <header class="studio-header">
+      <div class="studio-shell">
+        <p class="studio-kicker">Dia local dev server</p>
+        <h1>Artifacts</h1>
+        <p class="studio-description">
+          Browse local diagrams, architecture maps, reports, and their version history.
+        </p>
+      </div>
+    </header>
+
+    <main class="studio-shell">
+      {
+        summaries.length === 0 ? (
+          <section class="empty-state">
+            <h2>No artifacts yet</h2>
+            <p>Run <code>dia new &lt;slug&gt;</code> to create the first artifact.</p>
+          </section>
+        ) : (
+          <section class="artifact-list" aria-label="Artifacts">
+            {summaries.map((artifact) => (
+              <article class:list={["artifact-card", requestedSlug === artifact.slug && "artifact-card--selected"]}>
+                <div class="artifact-card__main">
+                  <p class={`status status--${artifact.status}`}>
+                    {artifact.status === "ok" ? "Valid" : artifact.status === "warning" ? "Warning" : "Invalid"}
+                  </p>
+                  <h2>
+                    <a href={`/${artifact.slug}/`}>{artifact.title}</a>
+                  </h2>
+                  <p class="artifact-slug">{artifact.slug}</p>
+                  {artifact.description && <p class="artifact-description">{artifact.description}</p>}
+                </div>
+                <dl class="artifact-meta">
+                  <div>
+                    <dt>History</dt>
+                    <dd>{artifact.historyCount} versions</dd>
+                  </div>
+                  <div>
+                    <dt>Last snapshot</dt>
+                    <dd>{formatDate(artifact.lastSnapshot)}</dd>
+                  </div>
+                  <div>
+                    <dt>Source modified</dt>
+                    <dd>{formatDate(artifact.lastModified)}</dd>
+                  </div>
+                  <div>
+                    <dt>Validation</dt>
+                    <dd>{artifact.issueCount === 0 ? "No issues" : `${artifact.issueCount} issues`}</dd>
+                  </div>
+                </dl>
+                <div class="artifact-actions">
+                  <a href={`/${artifact.slug}/`}>Open</a>
+                  <a href={`/history/${artifact.slug}/`}>History</a>
+                </div>
+              </article>
+            ))}
+          </section>
+        )
+      }
+    </main>
+  </body>
+</html>
+
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f7f8fa;
+    --surface: #ffffff;
+    --ink: #182026;
+    --muted: #5b6770;
+    --line: #d8e0e5;
+    --blue: #1769aa;
+    --green: #18794e;
+    --amber: #9a6200;
+    --red: #b42318;
+    font-family:
+      Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    min-width: 320px;
+    background: var(--bg);
+  }
+
+  a {
+    color: var(--blue);
+  }
+
+  .studio-shell {
+    width: min(1120px, calc(100vw - 32px));
+    margin: 0 auto;
+  }
+
+  .studio-header {
+    padding: 34px 0 24px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .studio-kicker {
+    margin: 0 0 10px;
+    color: var(--blue);
+    font-size: 0.84rem;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: uppercase;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(2rem, 5vw, 3.4rem);
+    line-height: 1.03;
+    letter-spacing: 0;
+  }
+
+  .studio-description {
+    max-width: 760px;
+    margin: 16px 0 0;
+    color: var(--muted);
+    font-size: 1.06rem;
+    line-height: 1.55;
+  }
+
+  main {
+    padding: 28px 0 72px;
+  }
+
+  .empty-state {
+    padding: 36px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+  }
+
+  .artifact-list {
+    display: grid;
+    gap: 16px;
+  }
+
+  .artifact-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 0.55fr) auto;
+    gap: 24px;
+    align-items: start;
+    padding: 20px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+  }
+
+  .artifact-card--selected {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 1px rgba(23, 105, 170, 0.18);
+  }
+
+  .status {
+    width: fit-content;
+    margin: 0 0 10px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    font-weight: 750;
+  }
+
+  .status--ok {
+    color: var(--green);
+    background: #e8f7ef;
+  }
+
+  .status--warning {
+    color: var(--amber);
+    background: #fff5dc;
+  }
+
+  .status--error {
+    color: var(--red);
+    background: #fde8e6;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 1.28rem;
+    line-height: 1.25;
+    letter-spacing: 0;
+  }
+
+  h2 a {
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  h2 a:hover {
+    text-decoration: underline;
+  }
+
+  .artifact-slug,
+  .artifact-description {
+    color: var(--muted);
+  }
+
+  .artifact-slug {
+    margin: 6px 0 0;
+    font-size: 0.9rem;
+    font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+  }
+
+  .artifact-description {
+    margin: 12px 0 0;
+    line-height: 1.55;
+  }
+
+  .artifact-meta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin: 0;
+  }
+
+  .artifact-meta div {
+    min-width: 0;
+  }
+
+  dt {
+    margin: 0 0 4px;
+    color: var(--muted);
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  dd {
+    margin: 0;
+    color: var(--ink);
+    font-size: 0.92rem;
+    line-height: 1.35;
+  }
+
+  .artifact-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 96px;
+  }
+
+  .artifact-actions a {
+    display: inline-flex;
+    justify-content: center;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    color: var(--blue);
+    font-size: 0.9rem;
+    font-weight: 700;
+    text-decoration: none;
+    background: #fbfdff;
+  }
+
+  @media (max-width: 860px) {
+    .artifact-card {
+      grid-template-columns: 1fr;
+    }
+
+    .artifact-actions {
+      flex-direction: row;
+    }
+  }
+
+  @media (max-width: 540px) {
+    .studio-shell {
+      width: min(100% - 24px, 1120px);
+    }
+
+    .artifact-meta {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

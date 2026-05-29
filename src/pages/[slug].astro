@@ -6,6 +6,7 @@ import {
   listArtifactSlugs,
   loadManifest
 } from "../core/render-data.js";
+import { artifactRoot } from "../core/paths.js";
 
 export const prerender = true;
 
@@ -22,14 +23,15 @@ export async function getStaticPaths() {
 const projectRoot = getRendererProjectRoot();
 const slug = Astro.params.slug!;
 const manifest = await loadManifest(projectRoot, slug);
+const sourceRoot = artifactRoot(projectRoot, slug);
 ---
 
 <ArtifactLayout manifest={manifest} slug={slug}>
   {
     manifest.blocks.order.map((blockId) => (
       <RenderBlock
-        projectRoot={projectRoot}
         slug={slug}
+        sourceRoot={sourceRoot}
         blockId={blockId}
         block={manifest.blocks.byId[blockId]}
       />

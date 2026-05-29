@@ -4,7 +4,7 @@ import { ZodError } from "zod";
 import { MANIFEST_FILE } from "./constants.js";
 import { pathExists, readStructuredFile } from "./io.js";
 import { artifactRoot, getProjectPaths, isStructuredPath, normalizeSlug, resolveInside } from "./paths.js";
-import { annotationsDataSchema, architectureMapDataSchema, blockDataSchemas, manifestSchema } from "./schemas.js";
+import { annotationsDataSchema, architectureMapDataSchema, blockDataSchemas, manifestSchema, workflowMapDataSchema } from "./schemas.js";
 export function formatZodError(error) {
     return error.issues
         .map((issue) => {
@@ -88,6 +88,7 @@ async function validateOneArtifact(projectRoot, slug, overrides) {
         ];
     }
     issues.push(...validateBlockIds(manifest, manifestPath));
+    issues.push(...validateWorkflowBlockOrder(manifest, manifestPath));
     for (const blockId of manifest.blocks.order) {
         const block = manifest.blocks.byId[blockId];
         if (!block) {
@@ -96,6 +97,19 @@ async function validateOneArtifact(projectRoot, slug, overrides) {
         issues.push(...(await validateBlock(projectRoot, slug, blockId, block, overrides)));
     }
     return issues;
+}
+function validateWorkflowBlockOrder(manifest, manifestPath) {
+    const firstWorkflowIndex = manifest.blocks.order.findIndex((blockId) => manifest.blocks.byId[blockId]?.type === "workflow_map");
+    if (firstWorkflowIndex <= 0) {
+        return [];
+    }
+    return [
+        {
+            level: "warning",
+            file: manifestPath,
+            message: "workflow_map should be the first block when the artifact is meant to be a workflow diagram"
+        }
+    ];
 }
 function validateBlockIds(manifest, manifestPath) {
     const issues = [];
@@ -211,6 +225,9 @@ async function validateDataFile(block, filePath, overrides) {
         if (block.type === "architecture_map") {
             return validateArchitectureMapData(filePath, overrides);
         }
+        if (block.type === "workflow_map") {
+            return validateWorkflowMapData(filePath, overrides);
+        }
         const schema = blockDataSchemas[block.type];
         return validateStructuredSchema(filePath, schema, `${block.type}.data`, overrides);
     }
@@ -240,6 +257,35 @@ async function validateArchitectureMapData(filePath, overrides) {
                 level: "error",
                 file: filePath,
                 message: `architecture_map.data: ${error instanceof Error ? error.message : String(error)}`
+            }
+        ];
+    }
+}
+async function validateWorkflowMapData(filePath, overrides) {
+    try {
+        const parsed = await readStructuredWithOverrides(filePath, overrides);
+        const result = workflowMapDataSchema.safeParse(parsed);
+        if (!result.success) {
+            return [
+                {
+                    level: "error",
+                    file: filePath,
+                    message: `workflow_map.data: ${formatZodError(result.error)}`
+                }
+            ];
+        }
+        return [
+            ...validateKeyedCollections(result.data, filePath),
+            ...validateWorkflowMapReferences(result.data, filePath),
+            ...validateWorkflowMapQuality(result.data, filePath)
+        ];
+    }
+    catch (error) {
+        return [
+            {
+                level: "error",
+                file: filePath,
+                message: `workflow_map.data: ${error instanceof Error ? error.message : String(error)}`
             }
         ];
     }
@@ -324,6 +370,88 @@ function validateArchitectureMapReferences(data, filePath) {
         }
     }
     return issues;
+}
+function validateWorkflowMapReferences(data, filePath) {
+    const issues = [];
+    const laneIds = new Set(data.lanes.order);
+    const stepIds = new Set(data.steps.order);
+    const transitionIds = new Set(data.transitions.order);
+    for (const step of Object.values(data.steps.byId)) {
+        if (!laneIds.has(step.lane)) {
+            issues.push({
+                level: "error",
+                file: filePath,
+                message: `steps.byId.${step.id}.lane references missing lane: ${step.lane}`
+            });
+        }
+    }
+    for (const transition of Object.values(data.transitions.byId)) {
+        if (!stepIds.has(transition.from)) {
+            issues.push({
+                level: "error",
+                file: filePath,
+                message: `transitions.byId.${transition.id}.from references missing step: ${transition.from}`
+            });
+        }
+        if (!stepIds.has(transition.to)) {
+            issues.push({
+                level: "error",
+                file: filePath,
+                message: `transitions.byId.${transition.id}.to references missing step: ${transition.to}`
+            });
+        }
+    }
+    for (const view of Object.values(data.views.byId)) {
+        for (const stepId of view.includeStepIds ?? []) {
+            if (!stepIds.has(stepId)) {
+                issues.push({
+                    level: "error",
+                    file: filePath,
+                    message: `views.byId.${view.id}.includeStepIds references missing step: ${stepId}`
+                });
+            }
+        }
+        for (const stepId of view.emphasizeStepIds) {
+            if (!stepIds.has(stepId)) {
+                issues.push({
+                    level: "error",
+                    file: filePath,
+                    message: `views.byId.${view.id}.emphasizeStepIds references missing step: ${stepId}`
+                });
+            }
+        }
+        for (const transitionId of view.includeTransitionIds ?? []) {
+            if (!transitionIds.has(transitionId)) {
+                issues.push({
+                    level: "error",
+                    file: filePath,
+                    message: `views.byId.${view.id}.includeTransitionIds references missing transition: ${transitionId}`
+                });
+            }
+        }
+        for (const transitionId of view.emphasizeTransitionIds) {
+            if (!transitionIds.has(transitionId)) {
+                issues.push({
+                    level: "error",
+                    file: filePath,
+                    message: `views.byId.${view.id}.emphasizeTransitionIds references missing transition: ${transitionId}`
+                });
+            }
+        }
+    }
+    return issues;
+}
+function validateWorkflowMapQuality(data, filePath) {
+    if (data.steps.order.length <= 14) {
+        return [];
+    }
+    return [
+        {
+            level: "warning",
+            file: filePath,
+            message: "workflow_map has more than 14 steps; consider splitting it into filtered views or a smaller first-pass map"
+        }
+    ];
 }
 async function validateStructuredSchema(filePath, schema, label, overrides) {
     try {

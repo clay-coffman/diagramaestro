@@ -1,0 +1,85 @@
+---
+import ArtifactLayout from "../../../components/ArtifactLayout.astro";
+import RenderBlock from "../../../renderers/RenderBlock.astro";
+import {
+  historyVersionSourceRoot,
+  readArtifactHistory
+} from "../../../core/history.js";
+import {
+  getRendererProjectRoot,
+  listArtifactSlugs,
+  loadManifestFromRoot
+} from "../../../core/render-data.js";
+
+export const prerender = true;
+
+export async function getStaticPaths() {
+  const projectRoot = getRendererProjectRoot();
+  const requestedSlug = process.env.DIAGRAMAESTRO_SLUG;
+  const slugs = requestedSlug ? [requestedSlug] : await listArtifactSlugs(projectRoot);
+  const paths: Array<{ params: { slug: string; version: string } }> = [];
+
+  for (const slug of slugs) {
+    const history = await readArtifactHistory(projectRoot, slug);
+    for (const entry of history.entries) {
+      paths.push({
+        params: {
+          slug,
+          version: entry.id
+        }
+      });
+    }
+  }
+
+  return paths;
+}
+
+const projectRoot = getRendererProjectRoot();
+const slug = Astro.params.slug!;
+const version = Astro.params.version!;
+const sourceRoot = historyVersionSourceRoot(projectRoot, slug, version);
+const manifest = await loadManifestFromRoot(sourceRoot);
+const history = await readArtifactHistory(projectRoot, slug);
+const entry = history.entries.find((candidate) => candidate.id === version);
+const historicalManifest = {
+  ...manifest,
+  title: `${manifest.title} snapshot`,
+  description: entry
+    ? `${entry.label ?? entry.reason} snapshot from ${new Date(entry.createdAt).toLocaleString()}`
+    : manifest.description
+};
+---
+
+<ArtifactLayout manifest={historicalManifest} slug={slug}>
+  <section class="artifact-block snapshot-notice">
+    <p>
+      Read-only historical version <code>{version}</code>.
+      <a href={`/history/${slug}/`}>Back to history</a>
+    </p>
+  </section>
+  {
+    manifest.blocks.order.map((blockId) => (
+      <RenderBlock
+        slug={slug}
+        sourceRoot={sourceRoot}
+        blockId={blockId}
+        block={manifest.blocks.byId[blockId]}
+      />
+    ))
+  }
+</ArtifactLayout>
+
+<style>
+  .snapshot-notice {
+    padding-top: 0;
+  }
+
+  .snapshot-notice p {
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: var(--muted);
+    background: #ffffff;
+  }
+</style>

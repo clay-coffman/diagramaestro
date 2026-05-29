@@ -39,6 +39,11 @@ export const architectureMapBlockSchema = blockBaseSchema.extend({
     data: relativePathSchema,
     renderer: z.enum(["sprotty", "static_svg"]).default("sprotty")
 });
+export const workflowMapBlockSchema = blockBaseSchema.extend({
+    type: z.literal("workflow_map"),
+    data: relativePathSchema,
+    renderer: z.enum(["sprotty", "static_svg"]).default("sprotty")
+});
 export const annotatedCodeBlockSchema = blockBaseSchema.extend({
     type: z.literal("annotated_code"),
     source: relativePathSchema,
@@ -61,6 +66,7 @@ export const blockSchema = z.discriminatedUnion("type", [
     decisionBriefBlockSchema,
     flowDiagramBlockSchema,
     architectureMapBlockSchema,
+    workflowMapBlockSchema,
     annotatedCodeBlockSchema,
     diffViewerBlockSchema,
     interactivePlaygroundBlockSchema
@@ -184,6 +190,66 @@ export const architectureEdgeKindSchema = z.enum([
     "read",
     "review"
 ]);
+const laneToneSchema = z.enum(["neutral", "input", "compute", "risk", "storage", "human"]);
+const workflowStatusSchema = z.enum(["normal", "success", "warning", "danger", "muted"]);
+const workflowCriticalitySchema = z.enum(["low", "medium", "high"]);
+export const workflowStepKindSchema = z.enum([
+    "start",
+    "process",
+    "io",
+    "decision",
+    "datastore",
+    "external",
+    "human",
+    "write",
+    "failure",
+    "end"
+]);
+export const workflowTransitionKindSchema = z.enum([
+    "control",
+    "data",
+    "success",
+    "failure",
+    "async",
+    "write",
+    "read",
+    "review"
+]);
+const workflowLaneSchema = z.object({
+    id: keyedIdSchema,
+    label: z.string().min(1).max(18, "Keep workflow lane labels to 18 characters or fewer."),
+    detail: z.string().optional(),
+    tone: laneToneSchema.default("neutral")
+});
+const workflowStepSchema = z.object({
+    id: keyedIdSchema,
+    label: z.string().min(1).max(32, "Keep workflow step labels to 32 characters or fewer."),
+    lane: keyedIdSchema,
+    kind: workflowStepKindSchema,
+    summary: z.string().max(120, "Keep workflow summaries to 120 characters or fewer.").optional(),
+    detail: z.string().optional(),
+    status: workflowStatusSchema.default("normal"),
+    sourceRefs: z.array(z.string().min(1)).default([])
+});
+const workflowTransitionSchema = z.object({
+    id: keyedIdSchema,
+    from: keyedIdSchema,
+    to: keyedIdSchema,
+    label: z.string().max(24, "Keep workflow edge labels to 24 characters or fewer.").optional(),
+    condition: z.string().max(48, "Keep workflow transition conditions to 48 characters or fewer.").optional(),
+    kind: workflowTransitionKindSchema.default("control"),
+    criticality: workflowCriticalitySchema.default("medium"),
+    sourceRefs: z.array(z.string().min(1)).default([])
+});
+const workflowViewSchema = z.object({
+    id: keyedIdSchema,
+    label: z.string().min(1).max(24, "Keep workflow view labels to 24 characters or fewer."),
+    description: z.string().optional(),
+    includeStepIds: z.array(keyedIdSchema).optional(),
+    includeTransitionIds: z.array(keyedIdSchema).optional(),
+    emphasizeStepIds: z.array(keyedIdSchema).default([]),
+    emphasizeTransitionIds: z.array(keyedIdSchema).default([])
+});
 export const architectureMapDataSchema = z.object({
     schemaVersion: z.literal(1).default(1),
     title: z.string().min(1),
@@ -271,6 +337,39 @@ export const architectureMapDataSchema = z.object({
     })
         .default({ order: [], byId: {} })
 });
+export const workflowMapDataSchema = z.object({
+    schemaVersion: z.literal(1).default(1),
+    title: z.string().min(1),
+    question: z.string().min(1).optional(),
+    lanes: z.object({
+        order: z.array(keyedIdSchema),
+        byId: z.record(z.string(), workflowLaneSchema)
+    }),
+    steps: z.object({
+        order: z.array(keyedIdSchema),
+        byId: z.record(z.string(), workflowStepSchema)
+    }),
+    transitions: z.object({
+        order: z.array(keyedIdSchema),
+        byId: z.record(z.string(), workflowTransitionSchema)
+    }),
+    views: z
+        .object({
+        order: z.array(keyedIdSchema),
+        byId: z.record(z.string(), workflowViewSchema)
+    })
+        .default({
+        order: ["default"],
+        byId: {
+            default: {
+                id: "default",
+                label: "Default",
+                emphasizeStepIds: [],
+                emphasizeTransitionIds: []
+            }
+        }
+    })
+});
 export const annotationsDataSchema = z.object({
     annotations: z.object({
         order: z.array(keyedIdSchema),
@@ -326,6 +425,69 @@ export const patchEnvelopeSchema = z.object({
     }))
         .min(1)
 });
+export const architectureDraftSpecSchema = z.object({
+    schemaVersion: z.literal(1),
+    title: z.string().min(1),
+    description: z.string().optional(),
+    question: z.string().min(1),
+    recommendation: z.string().min(1),
+    confidence: z.enum(["low", "medium", "high"]).default("medium"),
+    rationale: z.string().optional(),
+    lanes: z
+        .array(z.object({
+        id: keyedIdSchema,
+        label: z.string().min(1),
+        detail: z.string().optional(),
+        tone: z.enum(["neutral", "input", "compute", "risk", "storage", "human"]).default("neutral")
+    }))
+        .min(1),
+    nodes: z
+        .array(z.object({
+        id: keyedIdSchema,
+        label: z.string().min(1),
+        lane: keyedIdSchema,
+        kind: architectureNodeKindSchema,
+        detail: z.string().optional(),
+        status: z.enum(["normal", "success", "warning", "danger", "muted"]).default("normal"),
+        risk: z.enum(["low", "medium", "high"]).optional(),
+        owner: z.string().optional(),
+        sourceRefs: z.array(z.string().min(1)).default([])
+    }))
+        .min(1),
+    edges: z
+        .array(z.object({
+        id: keyedIdSchema,
+        from: keyedIdSchema,
+        to: keyedIdSchema,
+        label: z.string().optional(),
+        kind: architectureEdgeKindSchema.default("control"),
+        outcome: z.enum(["success", "soft_fail", "hard_fail", "neutral"]).default("neutral"),
+        criticality: z.enum(["low", "medium", "high"]).default("medium"),
+        sourceRefs: z.array(z.string().min(1)).default([])
+    }))
+        .default([]),
+    views: z
+        .array(z.object({
+        id: keyedIdSchema,
+        label: z.string().min(1),
+        description: z.string().optional(),
+        includeNodeIds: z.array(keyedIdSchema).optional(),
+        includeEdgeIds: z.array(keyedIdSchema).optional(),
+        emphasizeNodeIds: z.array(keyedIdSchema).default([]),
+        emphasizeEdgeIds: z.array(keyedIdSchema).default([])
+    }))
+        .default([])
+});
+export const workflowDraftSpecSchema = z.object({
+    schemaVersion: z.literal(1),
+    title: z.string().min(1),
+    description: z.string().optional(),
+    question: z.string().min(1).optional(),
+    lanes: z.array(workflowLaneSchema).min(1),
+    steps: z.array(workflowStepSchema).min(1),
+    transitions: z.array(workflowTransitionSchema).default([]),
+    views: z.array(workflowViewSchema).default([])
+});
 export const blockDataSchemas = {
     callout: calloutDataSchema,
     comparison_grid: comparisonGridDataSchema,
@@ -333,6 +495,7 @@ export const blockDataSchemas = {
     decision_brief: decisionBriefDataSchema,
     flow_diagram: flowDiagramDataSchema,
     architecture_map: architectureMapDataSchema,
+    workflow_map: workflowMapDataSchema,
     diff_viewer: diffViewerDataSchema,
     interactive_playground: interactivePlaygroundDataSchema
 };

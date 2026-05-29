@@ -12,7 +12,8 @@ export async function initProject(projectRoot: string): Promise<void> {
     ensureDir(paths.artifactsDir),
     ensureDir(paths.distDir),
     ensureDir(paths.exportsDir),
-    ensureDir(paths.buildDir)
+    ensureDir(paths.buildDir),
+    ensureDir(paths.historyDir)
   ]);
 }
 

@@ -39,6 +39,15 @@ export declare const architectureMapBlockSchema: z.ZodObject<{
         static_svg: "static_svg";
     }>>;
 }, z.core.$strip>;
+export declare const workflowMapBlockSchema: z.ZodObject<{
+    title: z.ZodOptional<z.ZodString>;
+    type: z.ZodLiteral<"workflow_map">;
+    data: z.ZodString;
+    renderer: z.ZodDefault<z.ZodEnum<{
+        sprotty: "sprotty";
+        static_svg: "static_svg";
+    }>>;
+}, z.core.$strip>;
 export declare const annotatedCodeBlockSchema: z.ZodObject<{
     title: z.ZodOptional<z.ZodString>;
     type: z.ZodLiteral<"annotated_code">;
@@ -83,6 +92,14 @@ export declare const blockSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
 }, z.core.$strip>, z.ZodObject<{
     title: z.ZodOptional<z.ZodString>;
     type: z.ZodLiteral<"architecture_map">;
+    data: z.ZodString;
+    renderer: z.ZodDefault<z.ZodEnum<{
+        sprotty: "sprotty";
+        static_svg: "static_svg";
+    }>>;
+}, z.core.$strip>, z.ZodObject<{
+    title: z.ZodOptional<z.ZodString>;
+    type: z.ZodLiteral<"workflow_map">;
     data: z.ZodString;
     renderer: z.ZodDefault<z.ZodEnum<{
         sprotty: "sprotty";
@@ -137,6 +154,14 @@ export declare const manifestSchema: z.ZodObject<{
         }, z.core.$strip>, z.ZodObject<{
             title: z.ZodOptional<z.ZodString>;
             type: z.ZodLiteral<"architecture_map">;
+            data: z.ZodString;
+            renderer: z.ZodDefault<z.ZodEnum<{
+                sprotty: "sprotty";
+                static_svg: "static_svg";
+            }>>;
+        }, z.core.$strip>, z.ZodObject<{
+            title: z.ZodOptional<z.ZodString>;
+            type: z.ZodLiteral<"workflow_map">;
             data: z.ZodString;
             renderer: z.ZodDefault<z.ZodEnum<{
                 sprotty: "sprotty";
@@ -281,6 +306,28 @@ export declare const architectureEdgeKindSchema: z.ZodEnum<{
     read: "read";
     review: "review";
 }>;
+export declare const workflowStepKindSchema: z.ZodEnum<{
+    external: "external";
+    human: "human";
+    decision: "decision";
+    failure: "failure";
+    write: "write";
+    start: "start";
+    process: "process";
+    io: "io";
+    datastore: "datastore";
+    end: "end";
+}>;
+export declare const workflowTransitionKindSchema: z.ZodEnum<{
+    data: "data";
+    success: "success";
+    failure: "failure";
+    async: "async";
+    control: "control";
+    write: "write";
+    read: "read";
+    review: "review";
+}>;
 export declare const architectureMapDataSchema: z.ZodObject<{
     schemaVersion: z.ZodDefault<z.ZodLiteral<1>>;
     title: z.ZodString;
@@ -406,6 +453,95 @@ export declare const architectureMapDataSchema: z.ZodObject<{
         }, z.core.$strip>>;
     }, z.core.$strip>>;
 }, z.core.$strip>;
+export declare const workflowMapDataSchema: z.ZodObject<{
+    schemaVersion: z.ZodDefault<z.ZodLiteral<1>>;
+    title: z.ZodString;
+    question: z.ZodOptional<z.ZodString>;
+    lanes: z.ZodObject<{
+        order: z.ZodArray<z.ZodString>;
+        byId: z.ZodRecord<z.ZodString, z.ZodObject<{
+            id: z.ZodString;
+            label: z.ZodString;
+            detail: z.ZodOptional<z.ZodString>;
+            tone: z.ZodDefault<z.ZodEnum<{
+                input: "input";
+                storage: "storage";
+                human: "human";
+                neutral: "neutral";
+                compute: "compute";
+                risk: "risk";
+            }>>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>;
+    steps: z.ZodObject<{
+        order: z.ZodArray<z.ZodString>;
+        byId: z.ZodRecord<z.ZodString, z.ZodObject<{
+            id: z.ZodString;
+            label: z.ZodString;
+            lane: z.ZodString;
+            kind: z.ZodEnum<{
+                external: "external";
+                human: "human";
+                decision: "decision";
+                failure: "failure";
+                write: "write";
+                start: "start";
+                process: "process";
+                io: "io";
+                datastore: "datastore";
+                end: "end";
+            }>;
+            summary: z.ZodOptional<z.ZodString>;
+            detail: z.ZodOptional<z.ZodString>;
+            status: z.ZodDefault<z.ZodEnum<{
+                success: "success";
+                warning: "warning";
+                danger: "danger";
+                normal: "normal";
+                muted: "muted";
+            }>>;
+            sourceRefs: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>;
+    transitions: z.ZodObject<{
+        order: z.ZodArray<z.ZodString>;
+        byId: z.ZodRecord<z.ZodString, z.ZodObject<{
+            id: z.ZodString;
+            from: z.ZodString;
+            to: z.ZodString;
+            label: z.ZodOptional<z.ZodString>;
+            condition: z.ZodOptional<z.ZodString>;
+            kind: z.ZodDefault<z.ZodEnum<{
+                data: "data";
+                success: "success";
+                failure: "failure";
+                async: "async";
+                control: "control";
+                write: "write";
+                read: "read";
+                review: "review";
+            }>>;
+            criticality: z.ZodDefault<z.ZodEnum<{
+                low: "low";
+                medium: "medium";
+                high: "high";
+            }>>;
+            sourceRefs: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>;
+    views: z.ZodDefault<z.ZodObject<{
+        order: z.ZodArray<z.ZodString>;
+        byId: z.ZodRecord<z.ZodString, z.ZodObject<{
+            id: z.ZodString;
+            label: z.ZodString;
+            description: z.ZodOptional<z.ZodString>;
+            includeStepIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            includeTransitionIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            emphasizeStepIds: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            emphasizeTransitionIds: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
 export declare const annotationsDataSchema: z.ZodObject<{
     annotations: z.ZodObject<{
         order: z.ZodArray<z.ZodString>;
@@ -497,10 +633,189 @@ export declare const patchEnvelopeSchema: z.ZodObject<{
         }, z.core.$strip>], "op">>;
     }, z.core.$strip>>;
 }, z.core.$strip>;
+export declare const architectureDraftSpecSchema: z.ZodObject<{
+    schemaVersion: z.ZodLiteral<1>;
+    title: z.ZodString;
+    description: z.ZodOptional<z.ZodString>;
+    question: z.ZodString;
+    recommendation: z.ZodString;
+    confidence: z.ZodDefault<z.ZodEnum<{
+        low: "low";
+        medium: "medium";
+        high: "high";
+    }>>;
+    rationale: z.ZodOptional<z.ZodString>;
+    lanes: z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        label: z.ZodString;
+        detail: z.ZodOptional<z.ZodString>;
+        tone: z.ZodDefault<z.ZodEnum<{
+            input: "input";
+            storage: "storage";
+            human: "human";
+            neutral: "neutral";
+            compute: "compute";
+            risk: "risk";
+        }>>;
+    }, z.core.$strip>>;
+    nodes: z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        label: z.ZodString;
+        lane: z.ZodString;
+        kind: z.ZodEnum<{
+            output: "output";
+            entrypoint: "entrypoint";
+            service: "service";
+            agent: "agent";
+            llm: "llm";
+            validator: "validator";
+            storage: "storage";
+            database: "database";
+            external: "external";
+            human: "human";
+            decision: "decision";
+            failure: "failure";
+        }>;
+        detail: z.ZodOptional<z.ZodString>;
+        status: z.ZodDefault<z.ZodEnum<{
+            success: "success";
+            warning: "warning";
+            danger: "danger";
+            normal: "normal";
+            muted: "muted";
+        }>>;
+        risk: z.ZodOptional<z.ZodEnum<{
+            low: "low";
+            medium: "medium";
+            high: "high";
+        }>>;
+        owner: z.ZodOptional<z.ZodString>;
+        sourceRefs: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    }, z.core.$strip>>;
+    edges: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        from: z.ZodString;
+        to: z.ZodString;
+        label: z.ZodOptional<z.ZodString>;
+        kind: z.ZodDefault<z.ZodEnum<{
+            data: "data";
+            failure: "failure";
+            sync: "sync";
+            async: "async";
+            batch: "batch";
+            control: "control";
+            write: "write";
+            read: "read";
+            review: "review";
+        }>>;
+        outcome: z.ZodDefault<z.ZodEnum<{
+            success: "success";
+            neutral: "neutral";
+            soft_fail: "soft_fail";
+            hard_fail: "hard_fail";
+        }>>;
+        criticality: z.ZodDefault<z.ZodEnum<{
+            low: "low";
+            medium: "medium";
+            high: "high";
+        }>>;
+        sourceRefs: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    }, z.core.$strip>>>;
+    views: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        label: z.ZodString;
+        description: z.ZodOptional<z.ZodString>;
+        includeNodeIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        includeEdgeIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        emphasizeNodeIds: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        emphasizeEdgeIds: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    }, z.core.$strip>>>;
+}, z.core.$strip>;
+export declare const workflowDraftSpecSchema: z.ZodObject<{
+    schemaVersion: z.ZodLiteral<1>;
+    title: z.ZodString;
+    description: z.ZodOptional<z.ZodString>;
+    question: z.ZodOptional<z.ZodString>;
+    lanes: z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        label: z.ZodString;
+        detail: z.ZodOptional<z.ZodString>;
+        tone: z.ZodDefault<z.ZodEnum<{
+            input: "input";
+            storage: "storage";
+            human: "human";
+            neutral: "neutral";
+            compute: "compute";
+            risk: "risk";
+        }>>;
+    }, z.core.$strip>>;
+    steps: z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        label: z.ZodString;
+        lane: z.ZodString;
+        kind: z.ZodEnum<{
+            external: "external";
+            human: "human";
+            decision: "decision";
+            failure: "failure";
+            write: "write";
+            start: "start";
+            process: "process";
+            io: "io";
+            datastore: "datastore";
+            end: "end";
+        }>;
+        summary: z.ZodOptional<z.ZodString>;
+        detail: z.ZodOptional<z.ZodString>;
+        status: z.ZodDefault<z.ZodEnum<{
+            success: "success";
+            warning: "warning";
+            danger: "danger";
+            normal: "normal";
+            muted: "muted";
+        }>>;
+        sourceRefs: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    }, z.core.$strip>>;
+    transitions: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        from: z.ZodString;
+        to: z.ZodString;
+        label: z.ZodOptional<z.ZodString>;
+        condition: z.ZodOptional<z.ZodString>;
+        kind: z.ZodDefault<z.ZodEnum<{
+            data: "data";
+            success: "success";
+            failure: "failure";
+            async: "async";
+            control: "control";
+            write: "write";
+            read: "read";
+            review: "review";
+        }>>;
+        criticality: z.ZodDefault<z.ZodEnum<{
+            low: "low";
+            medium: "medium";
+            high: "high";
+        }>>;
+        sourceRefs: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    }, z.core.$strip>>>;
+    views: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        label: z.ZodString;
+        description: z.ZodOptional<z.ZodString>;
+        includeStepIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        includeTransitionIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        emphasizeStepIds: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        emphasizeTransitionIds: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    }, z.core.$strip>>>;
+}, z.core.$strip>;
 export type ArtifactManifest = z.infer<typeof manifestSchema>;
 export type ArtifactBlock = z.infer<typeof blockSchema>;
 export type ArchitectureMapData = z.infer<typeof architectureMapDataSchema>;
+export type WorkflowMapData = z.infer<typeof workflowMapDataSchema>;
 export type DecisionBriefData = z.infer<typeof decisionBriefDataSchema>;
+export type ArchitectureDraftSpec = z.infer<typeof architectureDraftSpecSchema>;
+export type WorkflowDraftSpec = z.infer<typeof workflowDraftSpecSchema>;
 export type PatchEnvelope = z.infer<typeof patchEnvelopeSchema>;
 export declare const blockDataSchemas: {
     readonly callout: z.ZodObject<{
@@ -722,6 +1037,95 @@ export declare const blockDataSchemas: {
                 id: z.ZodString;
                 label: z.ZodString;
                 description: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>;
+    readonly workflow_map: z.ZodObject<{
+        schemaVersion: z.ZodDefault<z.ZodLiteral<1>>;
+        title: z.ZodString;
+        question: z.ZodOptional<z.ZodString>;
+        lanes: z.ZodObject<{
+            order: z.ZodArray<z.ZodString>;
+            byId: z.ZodRecord<z.ZodString, z.ZodObject<{
+                id: z.ZodString;
+                label: z.ZodString;
+                detail: z.ZodOptional<z.ZodString>;
+                tone: z.ZodDefault<z.ZodEnum<{
+                    input: "input";
+                    storage: "storage";
+                    human: "human";
+                    neutral: "neutral";
+                    compute: "compute";
+                    risk: "risk";
+                }>>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>;
+        steps: z.ZodObject<{
+            order: z.ZodArray<z.ZodString>;
+            byId: z.ZodRecord<z.ZodString, z.ZodObject<{
+                id: z.ZodString;
+                label: z.ZodString;
+                lane: z.ZodString;
+                kind: z.ZodEnum<{
+                    external: "external";
+                    human: "human";
+                    decision: "decision";
+                    failure: "failure";
+                    write: "write";
+                    start: "start";
+                    process: "process";
+                    io: "io";
+                    datastore: "datastore";
+                    end: "end";
+                }>;
+                summary: z.ZodOptional<z.ZodString>;
+                detail: z.ZodOptional<z.ZodString>;
+                status: z.ZodDefault<z.ZodEnum<{
+                    success: "success";
+                    warning: "warning";
+                    danger: "danger";
+                    normal: "normal";
+                    muted: "muted";
+                }>>;
+                sourceRefs: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>;
+        transitions: z.ZodObject<{
+            order: z.ZodArray<z.ZodString>;
+            byId: z.ZodRecord<z.ZodString, z.ZodObject<{
+                id: z.ZodString;
+                from: z.ZodString;
+                to: z.ZodString;
+                label: z.ZodOptional<z.ZodString>;
+                condition: z.ZodOptional<z.ZodString>;
+                kind: z.ZodDefault<z.ZodEnum<{
+                    data: "data";
+                    success: "success";
+                    failure: "failure";
+                    async: "async";
+                    control: "control";
+                    write: "write";
+                    read: "read";
+                    review: "review";
+                }>>;
+                criticality: z.ZodDefault<z.ZodEnum<{
+                    low: "low";
+                    medium: "medium";
+                    high: "high";
+                }>>;
+                sourceRefs: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>;
+        views: z.ZodDefault<z.ZodObject<{
+            order: z.ZodArray<z.ZodString>;
+            byId: z.ZodRecord<z.ZodString, z.ZodObject<{
+                id: z.ZodString;
+                label: z.ZodString;
+                description: z.ZodOptional<z.ZodString>;
+                includeStepIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                includeTransitionIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                emphasizeStepIds: z.ZodDefault<z.ZodArray<z.ZodString>>;
+                emphasizeTransitionIds: z.ZodDefault<z.ZodArray<z.ZodString>>;
             }, z.core.$strip>>;
         }, z.core.$strip>>;
     }, z.core.$strip>;

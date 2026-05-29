@@ -5,6 +5,7 @@ export interface ProjectPaths {
     distDir: string;
     exportsDir: string;
     buildDir: string;
+    historyDir: string;
 }
 export declare function getProjectPaths(projectRoot: string): ProjectPaths;
 export declare function normalizeSlug(slug: string): string;

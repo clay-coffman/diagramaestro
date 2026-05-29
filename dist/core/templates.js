@@ -9,7 +9,8 @@ export async function initProject(projectRoot) {
         ensureDir(paths.artifactsDir),
         ensureDir(paths.distDir),
         ensureDir(paths.exportsDir),
-        ensureDir(paths.buildDir)
+        ensureDir(paths.buildDir),
+        ensureDir(paths.historyDir)
     ]);
 }
 export async function createArtifact(projectRoot, slugInput, options = {}) {

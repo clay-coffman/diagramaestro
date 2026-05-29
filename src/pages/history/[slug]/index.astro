@@ -1,0 +1,367 @@
+---
+import { getRendererProjectRoot, listArtifactSlugs, loadManifest } from "../../../core/render-data.js";
+import { readArtifactHistory, type ArtifactHistoryEntry } from "../../../core/history.js";
+
+export const prerender = true;
+
+export async function getStaticPaths() {
+  const projectRoot = getRendererProjectRoot();
+  const requestedSlug = process.env.DIAGRAMAESTRO_SLUG;
+  const slugs = requestedSlug ? [requestedSlug] : await listArtifactSlugs(projectRoot);
+
+  return slugs.map((slug) => ({
+    params: { slug }
+  }));
+}
+
+const projectRoot = getRendererProjectRoot();
+const slug = Astro.params.slug!;
+const history = await readArtifactHistory(projectRoot, slug);
+const entries = [...history.entries].reverse();
+const compareEntries = entries.slice(0, 2);
+let title = slug;
+
+try {
+  title = (await loadManifest(projectRoot, slug)).title;
+} catch {
+  title = slug;
+}
+
+function formatDate(value: string): string {
+  return new Intl.DateTimeFormat("en", {
+    dateStyle: "medium",
+    timeStyle: "short"
+  }).format(new Date(value));
+}
+
+function labelFor(entry: ArtifactHistoryEntry): string {
+  return entry.label ?? entry.reason;
+}
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} History</title>
+  </head>
+  <body>
+    <header class="history-header">
+      <div class="history-shell">
+        <nav class="history-nav" aria-label="History navigation">
+          <a href="/">All artifacts</a>
+          <a href={`/${slug}/`}>Current artifact</a>
+        </nav>
+        <p class="history-kicker">{slug}</p>
+        <h1>{title} history</h1>
+        <p class="history-description">
+          Review how this artifact has changed over time. Snapshots are captured from source files,
+          not generated HTML.
+        </p>
+      </div>
+    </header>
+
+    <main class="history-shell">
+      {
+        entries.length === 0 ? (
+          <section class="empty-state">
+            <h2>No history yet</h2>
+            <p>Run <code>dia snapshot {slug}</code> or rebuild the artifact to create the first version.</p>
+          </section>
+        ) : (
+          <>
+            <section class="compare-section" aria-label="Rendered comparison">
+              <div class="section-heading">
+                <p class="history-kicker">Rendered comparison</p>
+                <h2>{compareEntries.length === 1 ? "Latest version" : "Latest two versions"}</h2>
+              </div>
+              <div class:list={["preview-grid", compareEntries.length === 1 && "preview-grid--single"]}>
+                {compareEntries.map((entry) => (
+                  <article class="preview-panel">
+                    <header>
+                      <p>{labelFor(entry)}</p>
+                      <h3>{formatDate(entry.createdAt)}</h3>
+                    </header>
+                    <iframe src={`/history/${slug}/${entry.id}/`} title={`${title} ${entry.id}`} />
+                  </article>
+                ))}
+              </div>
+            </section>
+
+            <section class="timeline-section" aria-label="Version timeline">
+              <div class="section-heading">
+                <p class="history-kicker">Timeline</p>
+                <h2>{entries.length} versions</h2>
+              </div>
+              <ol class="timeline">
+                {entries.map((entry) => (
+                  <li>
+                    <article class="timeline-entry">
+                      <div>
+                        <p class="entry-label">{labelFor(entry)}</p>
+                        <h3>
+                          <a href={`/history/${slug}/${entry.id}/`}>{formatDate(entry.createdAt)}</a>
+                        </h3>
+                        <p class="entry-id">{entry.id}</p>
+                      </div>
+                      <div>
+                        <p class="changed-title">Changed source files</p>
+                        {entry.changedFiles.length === 0 ? (
+                          <p class="changed-empty">No source changes.</p>
+                        ) : (
+                          <ul class="changed-files">
+                            {entry.changedFiles.map((filePath) => (
+                              <li>{filePath}</li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    </article>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          </>
+        )
+      }
+    </main>
+  </body>
+</html>
+
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f7f8fa;
+    --surface: #ffffff;
+    --ink: #182026;
+    --muted: #5b6770;
+    --line: #d8e0e5;
+    --blue: #1769aa;
+    font-family:
+      Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    min-width: 320px;
+    background: var(--bg);
+  }
+
+  a {
+    color: var(--blue);
+  }
+
+  .history-shell {
+    width: min(1120px, calc(100vw - 32px));
+    margin: 0 auto;
+  }
+
+  .history-header {
+    padding: 30px 0 22px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .history-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    margin: 0 0 18px;
+    font-size: 0.9rem;
+    font-weight: 650;
+  }
+
+  .history-nav a {
+    text-decoration: none;
+  }
+
+  .history-kicker {
+    margin: 0 0 10px;
+    color: var(--blue);
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: uppercase;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(2rem, 5vw, 3.4rem);
+    line-height: 1.03;
+    letter-spacing: 0;
+  }
+
+  .history-description {
+    max-width: 760px;
+    margin: 16px 0 0;
+    color: var(--muted);
+    font-size: 1.06rem;
+    line-height: 1.55;
+  }
+
+  main {
+    padding: 28px 0 72px;
+  }
+
+  .empty-state,
+  .compare-section,
+  .timeline-section {
+    margin: 0 0 28px;
+  }
+
+  .empty-state {
+    padding: 36px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+  }
+
+  .section-heading {
+    margin: 0 0 14px;
+  }
+
+  .section-heading h2 {
+    margin: 0;
+    font-size: 1.35rem;
+    line-height: 1.25;
+    letter-spacing: 0;
+  }
+
+  .preview-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .preview-grid--single {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .preview-panel {
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+  }
+
+  .preview-panel header {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .preview-panel p,
+  .preview-panel h3 {
+    margin: 0;
+  }
+
+  .preview-panel p {
+    color: var(--muted);
+    font-size: 0.82rem;
+    text-transform: capitalize;
+  }
+
+  .preview-panel h3 {
+    margin-top: 4px;
+    font-size: 1rem;
+    line-height: 1.25;
+    letter-spacing: 0;
+  }
+
+  iframe {
+    display: block;
+    width: 100%;
+    height: 620px;
+    border: 0;
+    background: #ffffff;
+  }
+
+  .timeline {
+    display: grid;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .timeline-entry {
+    display: grid;
+    grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr);
+    gap: 20px;
+    padding: 18px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+  }
+
+  .entry-label,
+  .changed-title {
+    margin: 0 0 6px;
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .timeline-entry h3 {
+    margin: 0;
+    font-size: 1.05rem;
+    line-height: 1.3;
+    letter-spacing: 0;
+  }
+
+  .entry-id {
+    margin: 8px 0 0;
+    color: var(--muted);
+    font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+    font-size: 0.82rem;
+    overflow-wrap: anywhere;
+  }
+
+  .changed-files {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .changed-files li {
+    padding: 4px 7px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    color: var(--muted);
+    font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+    font-size: 0.8rem;
+    background: #fbfdff;
+  }
+
+  .changed-empty {
+    margin: 0;
+    color: var(--muted);
+  }
+
+  @media (max-width: 860px) {
+    .preview-grid,
+    .timeline-entry {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 540px) {
+    .history-shell {
+      width: min(100% - 24px, 1120px);
+    }
+
+    iframe {
+      height: 520px;
+    }
+  }
+</style>

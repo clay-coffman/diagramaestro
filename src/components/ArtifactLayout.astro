@@ -19,6 +19,11 @@ const { manifest, slug } = Astro.props;
   <body>
     <header class="artifact-header">
       <div class="artifact-shell">
+        <nav class="artifact-nav" aria-label="Artifact navigation">
+          <a href="/">All artifacts</a>
+          <a href={`/history/${slug}/`}>History</a>
+          <a href={`/${slug}/`}>Current artifact</a>
+        </nav>
         <p class="artifact-kicker">{slug}</p>
         <h1>{manifest.title}</h1>
         {manifest.description && <p class="artifact-description">{manifest.description}</p>}
@@ -79,6 +84,24 @@ const { manifest, slug } = Astro.props;
     padding: 30px 0 22px;
     background: #ffffff;
     border-bottom: 1px solid var(--line);
+  }
+
+  .artifact-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    margin: 0 0 18px;
+    font-size: 0.9rem;
+    font-weight: 650;
+  }
+
+  .artifact-nav a {
+    color: var(--blue);
+    text-decoration: none;
+  }
+
+  .artifact-nav a:hover {
+    text-decoration: underline;
   }
 
   .artifact-kicker {
